@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Enghub_mobile",
+    "slug": "Enghub_mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "enghubmobile",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.enghub.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "EngHub cần quyền truy cập máy ảnh để quét từ vựng từ hình ảnh.",
+        "NSPhotoLibraryUsageDescription": "EngHub cần quyền truy cập thư viện ảnh để chọn ảnh quét từ vựng.",
+        "NSMicrophoneUsageDescription": "EngHub cần quyền truy cập micro cho các tính năng âm thanh và luyện tập."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#C62828",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.Enghub_mobile",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.INTERNET",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "EngHub cần quyền truy cập thư viện ảnh để quét từ vựng.",
+          "cameraPermission": "EngHub cần quyền truy cập máy ảnh để quét từ vựng."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFF8F8",
+          "dark": {
+            "backgroundColor": "#1F1112"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
