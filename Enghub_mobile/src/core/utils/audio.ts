@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { resolveMediaUrl } from './mediaUrl';
 
 let activeSound: Audio.Sound | null = null;
+let activeWebAudio: HTMLAudioElement | null = null;
 let playSeq = 0;
 
 export async function configureAudioPlaybackMode(): Promise<void> {
@@ -20,13 +21,14 @@ export async function configureAudioPlaybackMode(): Promise<void> {
   }
 }
 
-async function speakFallback(word?: string): Promise<void> {
+function speakNow(word?: string): void {
   if (!word || !word.trim()) return;
   try {
-    const speaking = await Speech.isSpeakingAsync().catch(() => false);
-    if (speaking) {
-      await Speech.stop();
-    }
+    Speech.stop();
+  } catch {
+    // ignore
+  }
+  try {
     Speech.speak(word.trim(), {
       language: 'en-US',
       rate: 0.9,
@@ -41,8 +43,22 @@ async function speakFallback(word?: string): Promise<void> {
   }
 }
 
+function cleanupWebAudio(): void {
+  if (activeWebAudio) {
+    try {
+      activeWebAudio.pause();
+      activeWebAudio.removeAttribute('src');
+      activeWebAudio.load();
+    } catch {
+      // ignore
+    }
+    activeWebAudio = null;
+  }
+}
+
 export async function stopWordAudio(): Promise<void> {
   playSeq += 1;
+  cleanupWebAudio();
   try {
     await Speech.stop();
   } catch {
@@ -59,6 +75,52 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   const seq = ++playSeq;
   const fullUrl = resolveMediaUrl(audioUrl);
 
+  cleanupWebAudio();
+
+  // Trên Web: gọi HTMLAudioElement đồng bộ trong click handler để giữ user gesture,
+  // tránh lỗi Uncaught NotSupportedError từ expo-av và fallback TTS ngay khi URL hỏng.
+  if (Platform.OS === 'web') {
+    if (!fullUrl || typeof window === 'undefined' || typeof window.Audio === 'undefined') {
+      speakNow(fallbackWord);
+      return;
+    }
+
+    try {
+      Speech.stop();
+    } catch {
+      // ignore
+    }
+
+    const webAudio = new window.Audio();
+    let fellBack = false;
+    const fallbackToTts = (reason?: unknown) => {
+      if (fellBack || seq !== playSeq) return;
+      fellBack = true;
+      console.warn('[Audio] Web audio failed, fallback TTS:', fullUrl, reason);
+      if (activeWebAudio === webAudio) {
+        cleanupWebAudio();
+      }
+      speakNow(fallbackWord);
+    };
+
+    activeWebAudio = webAudio;
+    webAudio.volume = 1.0;
+    webAudio.preload = 'auto';
+    webAudio.onended = () => {
+      if (activeWebAudio === webAudio) {
+        cleanupWebAudio();
+      }
+    };
+    webAudio.onerror = () => fallbackToTts(webAudio.error?.message || 'media error');
+    webAudio.src = fullUrl;
+
+    const playPromise = webAudio.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch((err) => fallbackToTts(err));
+    }
+    return;
+  }
+
   try {
     await Speech.stop();
   } catch {
@@ -74,7 +136,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   if (seq !== playSeq) return;
 
   if (!fullUrl) {
-    await speakFallback(fallbackWord);
+    speakNow(fallbackWord);
     return;
   }
 
@@ -94,7 +156,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
 
     if (!initialStatus.isLoaded) {
       await sound.unloadAsync().catch(() => {});
-      await speakFallback(fallbackWord);
+      speakNow(fallbackWord);
       return;
     }
 
@@ -108,7 +170,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
         if (activeSound === sound) activeSound = null;
         sound.unloadAsync().catch(() => {});
         if (seq === playSeq) {
-          void speakFallback(fallbackWord);
+          speakNow(fallbackWord);
         }
       }
     });
@@ -118,7 +180,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   } catch (err) {
     console.warn('[Audio] Lỗi phát audio, fallback TTS:', fullUrl, err);
     if (seq === playSeq) {
-      await speakFallback(fallbackWord);
+      speakNow(fallbackWord);
     }
   }
 }

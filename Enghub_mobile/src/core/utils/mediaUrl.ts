@@ -9,6 +9,11 @@ export function resolveMediaUrl(rawUrl?: string | null): string {
   let finalUrl = rawUrl.trim();
   if (!finalUrl) return '';
 
+  // Xử lý URL dạng protocol-relative (vd: //ssl.gstatic.com/...)
+  if (finalUrl.startsWith('//')) {
+    finalUrl = `https:${finalUrl}`;
+  }
+
   const baseUrl = API_BASE_URL.replace(/\/enghub$/, '');
 
   if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
@@ -16,7 +21,7 @@ export function resolveMediaUrl(rawUrl?: string | null): string {
   }
 
   if (finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1')) {
-    finalUrl = finalUrl.replace(/http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
+    finalUrl = finalUrl.replace(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
   }
 
   if (finalUrl.startsWith('http://') && finalUrl.includes('cloudinary.com')) {
