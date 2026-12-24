@@ -4,9 +4,7 @@ import { Platform } from 'react-native';
 import { resolveMediaUrl } from './mediaUrl';
 
 let activePlayer: AudioPlayer | null = null;
-let activeWebAudio: HTMLAudioElement | null = null;
 let activeWebUtterance: SpeechSynthesisUtterance | null = null;
-let preloadedWebAudio: { url: string; el: HTMLAudioElement; ready: boolean } | null = null;
 let preloadedNativePlayer: { url: string; player: AudioPlayer } | null = null;
 let audioModePromise: Promise<void> | null = null;
 let playSeq = 0;
@@ -138,21 +136,6 @@ function speakNow(word?: string, seq = playSeq): void {
   }
 }
 
-function cleanupWebAudio(): void {
-  if (activeWebAudio) {
-    try {
-      activeWebAudio.onended = null;
-      activeWebAudio.onerror = null;
-      activeWebAudio.pause();
-      activeWebAudio.removeAttribute('src');
-      activeWebAudio.load();
-    } catch {
-      // ignore
-    }
-    activeWebAudio = null;
-  }
-}
-
 function cleanupNativePlayer(): void {
   if (activePlayer) {
     try {
@@ -166,30 +149,10 @@ function cleanupNativePlayer(): void {
 }
 
 export function preloadWordAudio(audioUrl?: string | null): void {
+  if (Platform.OS === 'web') return;
+
   const fullUrl = resolveMediaUrl(audioUrl);
   if (!fullUrl || failedUrls.has(fullUrl)) return;
-
-  if (Platform.OS === 'web') {
-    if (typeof window === 'undefined' || typeof window.Audio === 'undefined') return;
-    if (preloadedWebAudio?.url === fullUrl) return;
-
-    const el = new window.Audio();
-    el.preload = 'auto';
-    const entry = { url: fullUrl, el, ready: false };
-    preloadedWebAudio = entry;
-
-    el.oncanplaythrough = () => {
-      entry.ready = true;
-    };
-    el.onerror = () => {
-      failedUrls.add(fullUrl);
-      if (preloadedWebAudio === entry) {
-        preloadedWebAudio = null;
-      }
-    };
-    el.src = fullUrl;
-    return;
-  }
 
   void configureAudioPlaybackMode();
   if (preloadedNativePlayer?.url === fullUrl) return;
@@ -213,7 +176,6 @@ export function preloadWordAudio(audioUrl?: string | null): void {
 
 export async function stopWordAudio(): Promise<void> {
   playSeq += 1;
-  cleanupWebAudio();
   cleanupNativePlayer();
   activeWebUtterance = null;
   if (preloadedNativePlayer) {
@@ -239,65 +201,15 @@ export async function stopWordAudio(): Promise<void> {
 
 export async function playWordAudio(audioUrl?: string | null, fallbackWord?: string): Promise<void> {
   const seq = ++playSeq;
-  const fullUrl = resolveMediaUrl(audioUrl);
 
-  cleanupWebAudio();
-  cleanupNativePlayer();
-
-  // Trên Web: chỉ phát <audio> khi đã preload thành công để giữ user gesture
-  // và tránh Uncaught NotSupportedError; nếu chưa sẵn sàng hoặc lỗi thì đọc TTS đồng bộ ngay.
+  // Trên Web: dùng trực tiếp Web Speech API cho từ vựng để phát tức thì và tránh NotSupportedError
   if (Platform.OS === 'web') {
-    if (!fullUrl || failedUrls.has(fullUrl) || typeof window === 'undefined' || typeof window.Audio === 'undefined') {
-      speakNow(fallbackWord, seq);
-      return;
-    }
-
-    const usePreloaded = preloadedWebAudio?.url === fullUrl && preloadedWebAudio.ready;
-    if (!usePreloaded) {
-      preloadWordAudio(audioUrl);
-      speakNow(fallbackWord, seq);
-      return;
-    }
-
-    const webAudio = preloadedWebAudio!.el;
-    preloadedWebAudio = null;
-    try {
-      webAudio.currentTime = 0;
-    } catch {
-      // ignore
-    }
-
-    let fellBack = false;
-    const fallbackToTts = (reason?: unknown) => {
-      if (fellBack || seq !== playSeq) return;
-      fellBack = true;
-      failedUrls.add(fullUrl);
-      console.warn('[Audio] Web audio failed, fallback TTS:', fullUrl, reason);
-      if (activeWebAudio === webAudio) {
-        cleanupWebAudio();
-      }
-      speakNow(fallbackWord, seq);
-    };
-
-    activeWebAudio = webAudio;
-    webAudio.volume = 1.0;
-    webAudio.onended = () => {
-      if (activeWebAudio === webAudio) {
-        cleanupWebAudio();
-      }
-    };
-    webAudio.onerror = () => fallbackToTts(webAudio.error?.message || 'media error');
-
-    try {
-      const playPromise = webAudio.play();
-      if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch((err) => fallbackToTts(err));
-      }
-    } catch (err) {
-      fallbackToTts(err);
-    }
+    speakNow(fallbackWord, seq);
     return;
   }
+
+  const fullUrl = resolveMediaUrl(audioUrl);
+  cleanupNativePlayer();
 
   if (!fullUrl || failedUrls.has(fullUrl)) {
     speakNow(fallbackWord, seq);
