@@ -7,7 +7,7 @@ import AppButton from '@/src/core/components/ui/AppButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useWords } from '@/src/features/vocabulary/hooks';
 import { VocabularyWord } from '@/src/features/vocabulary/api';
-import { playWordAudio, stopWordAudio } from '@/src/core/utils/audio';
+import { playWordAudio, preloadWordAudio, stopWordAudio } from '@/src/core/utils/audio';
 import { AiContextService } from '@/src/features/vocabulary/services/aiContextService';
 
 export default function FlashcardScreen() {
@@ -29,6 +29,13 @@ export default function FlashcardScreen() {
       setDeck(words);
     }
   }, [words]);
+
+  useEffect(() => {
+    const word = deck[currentIndex];
+    if (word?.audio_url) {
+      preloadWordAudio(word.audio_url);
+    }
+  }, [currentIndex, deck]);
 
   useEffect(() => {
     return () => {
