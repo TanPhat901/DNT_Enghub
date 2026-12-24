@@ -119,7 +119,7 @@ export default function HistoryScreen() {
           contentContainerStyle={styles.listContent}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
-          ListFooterComponent={isLoading && page > 0 ? <ActivityIndicator style={{ margin: 16 }} /> : null}
+          ListFooterComponent={isLoading && page > 0 ? <ActivityIndicator style={{ margin: 16 }} /> : undefined}
         />
       )}
     </View>

@@ -6,7 +6,7 @@ export const useSpeedReading = (totalSentences: number) => {
   const [wpm, setWpm] = useState(150);
   const [currentSentenceIndex, setCurrentSentenceIndex] = useState(-1);
   
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const calculateDuration = (sentence: string, wpmRate: number) => {
     const wordCount = sentence.split(/\s+/).length || 1;

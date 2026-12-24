@@ -29,7 +29,7 @@ export default function BlastGameScreen() {
   } = useBlastGame(words, isLoading);
 
   const [inputText, setInputText] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const onTextChange = (text: string) => {
     setInputText(text);

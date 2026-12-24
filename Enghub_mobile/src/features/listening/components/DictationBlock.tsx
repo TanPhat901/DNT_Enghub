@@ -22,7 +22,7 @@ export const DictationBlock: React.FC<DictationBlockProps> = ({
   getSentenceLabel
 }) => {
   // Quản lý Refs để auto focus
-  const inputRefs = useRef<Record<string, TextInput | null>>({});
+  const inputRefs = useRef<Record<string, React.ComponentRef<typeof TextInput> | null>>({});
 
   const handleKeyPress = (e: any, sentenceId: string, currentWordIndex: number, sentenceData: any) => {
     if (e.nativeEvent.key === ' ' || e.nativeEvent.key === 'Enter') {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Audio, AVPlaybackStatus } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import { Platform } from 'react-native';
 import { resolveMediaUrl } from '@/src/core/utils/mediaUrl';
 
@@ -11,11 +11,9 @@ export interface LoadAudioOptions {
 const configureAudioMode = async () => {
   if (Platform.OS === 'web') return;
   try {
-    await Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: true,
-      playThroughEarpieceAndroid: false,
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
     });
   } catch (err) {
     console.warn('[useAudioPlayer] Không thể cấu hình Audio mode:', err);
@@ -31,34 +29,40 @@ export const useAudioPlayer = () => {
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState(1.0);
 
-  const soundRef = useRef<Audio.Sound | null>(null);
+  const playerRef = useRef<AudioPlayer | null>(null);
+  const subscriptionRef = useRef<{ remove: () => void } | null>(null);
   const loadSeqRef = useRef(0);
   const rateRef = useRef(1.0);
   const rangeRef = useRef<{ startMs: number; endMs: number | null }>({ startMs: 0, endMs: null });
   const lastSourceRef = useRef<{ url: string; options?: LoadAudioOptions } | null>(null);
 
+  const releaseCurrentPlayer = useCallback(() => {
+    if (subscriptionRef.current) {
+      try {
+        subscriptionRef.current.remove();
+      } catch {
+        // ignore
+      }
+      subscriptionRef.current = null;
+    }
+    if (playerRef.current) {
+      try {
+        playerRef.current.pause();
+        playerRef.current.remove();
+      } catch {
+        // ignore
+      }
+      playerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     configureAudioMode();
     return () => {
       loadSeqRef.current += 1;
-      if (soundRef.current) {
-        soundRef.current.unloadAsync().catch(() => {});
-        soundRef.current = null;
-      }
+      releaseCurrentPlayer();
     };
-  }, []);
-
-  const unloadCurrentSound = useCallback(async () => {
-    const current = soundRef.current;
-    soundRef.current = null;
-    if (current) {
-      try {
-        await current.unloadAsync();
-      } catch {
-        // Ignore unload errors for already-released audio instances
-      }
-    }
-  }, []);
+  }, [releaseCurrentPlayer]);
 
   const loadAudio = useCallback(async (url: string, options?: LoadAudioOptions) => {
     const seq = ++loadSeqRef.current;
@@ -69,7 +73,7 @@ export const useAudioPlayer = () => {
       options?.endMs != null && options.endMs > startMs ? options.endMs : null;
     rangeRef.current = { startMs, endMs };
 
-    await unloadCurrentSound();
+    releaseCurrentPlayer();
     if (seq !== loadSeqRef.current) return;
 
     setIsPlaying(false);
@@ -88,63 +92,49 @@ export const useAudioPlayer = () => {
     setIsBuffering(true);
     try {
       await configureAudioMode();
+      if (seq !== loadSeqRef.current) return;
 
-      const { sound: newSound, status: initialStatus } = await Audio.Sound.createAsync(
-        { uri: fullUrl },
-        { shouldPlay: false }
-      );
-
-      if (seq !== loadSeqRef.current) {
-        await newSound.unloadAsync().catch(() => {});
-        return;
-      }
-
-      soundRef.current = newSound;
-
-      if (startMs > 0) {
-        await newSound.setPositionAsync(startMs).catch(() => {});
-      }
+      const player = createAudioPlayer({ uri: fullUrl }, { updateInterval: 200 });
+      playerRef.current = player;
 
       if (rateRef.current !== 1.0) {
-        await newSound.setRateAsync(rateRef.current, Platform.OS !== 'web').catch(() => {});
-      }
-
-      if (initialStatus.isLoaded) {
-        const totalDuration = initialStatus.durationMillis || 0;
-        const effectiveEnd = endMs ?? totalDuration;
-        setDuration(Math.max(0, effectiveEnd - startMs));
-        setIsReady(true);
-      }
-
-      newSound.setOnPlaybackStatusUpdate((status: AVPlaybackStatus) => {
-        if (seq !== loadSeqRef.current) return;
-
-        if (!status.isLoaded) {
-          if (status.error) {
-            console.error('[useAudioPlayer] Playback error:', status.error, fullUrl);
-            setIsBuffering(false);
-            setIsPlaying(false);
-            setIsReady(false);
-            setError('Không thể phát file audio. Vui lòng thử lại.');
-          }
-          return;
+        try {
+          player.setPlaybackRate(rateRef.current);
+        } catch {
+          // ignore
         }
+      }
+
+      let hasSeekedInitial = false;
+      const sub = player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+        if (seq !== loadSeqRef.current || playerRef.current !== player) return;
 
         const { startMs: rStart, endMs: rEnd } = rangeRef.current;
-        const rawDuration = status.durationMillis || 0;
-        const effectiveEnd = rEnd ?? rawDuration;
+        const rawDurationMs = Math.round((status.duration || 0) * 1000);
+        const currentTimeMs = Math.round((status.currentTime || 0) * 1000);
+
+        if (status.isLoaded && !hasSeekedInitial) {
+          hasSeekedInitial = true;
+          if (rStart > 0) {
+            player.seekTo(rStart / 1000).catch(() => {});
+          }
+        }
+
+        const effectiveEnd = rEnd ?? rawDurationMs;
         const relDuration = Math.max(0, effectiveEnd - rStart);
-        const relPos = Math.max(0, Math.min(status.positionMillis - rStart, relDuration || status.positionMillis));
+        const relPos = Math.max(0, Math.min(currentTimeMs - rStart, relDuration || currentTimeMs));
 
         setDuration(relDuration);
         setPosition(relPos);
-        setIsPlaying(status.isPlaying);
-        setIsBuffering(status.isBuffering);
-        setIsReady(true);
+        setIsPlaying(status.playing);
+        setIsBuffering(status.isBuffering && !status.isLoaded);
+        if (status.isLoaded) {
+          setIsReady(true);
+        }
 
-        if (rEnd !== null && status.isPlaying && status.positionMillis >= rEnd) {
-          newSound.pauseAsync().catch(() => {});
-          newSound.setPositionAsync(rStart).catch(() => {});
+        if (rEnd !== null && status.playing && currentTimeMs >= rEnd) {
+          player.pause();
+          player.seekTo(rStart / 1000).catch(() => {});
           setIsPlaying(false);
           setPosition(0);
           return;
@@ -153,10 +143,11 @@ export const useAudioPlayer = () => {
         if (status.didJustFinish) {
           setIsPlaying(false);
           setPosition(0);
-          newSound.setPositionAsync(rStart).catch(() => {});
+          player.seekTo(rStart / 1000).catch(() => {});
         }
       });
 
+      subscriptionRef.current = sub;
       setIsBuffering(false);
       setIsReady(true);
     } catch (err: any) {
@@ -167,7 +158,7 @@ export const useAudioPlayer = () => {
       setIsPlaying(false);
       setError('Không thể tải file audio. Kiểm tra kết nối mạng hoặc đường dẫn audio.');
     }
-  }, [unloadCurrentSound]);
+  }, [releaseCurrentPlayer]);
 
   const retryAudio = useCallback(() => {
     if (lastSourceRef.current) {
@@ -176,53 +167,47 @@ export const useAudioPlayer = () => {
   }, [loadAudio]);
 
   const handlePlayPause = useCallback(async () => {
-    const sound = soundRef.current;
-    if (!sound || !isReady) return;
+    const player = playerRef.current;
+    if (!player || !isReady) return;
 
     try {
       setError(null);
       await configureAudioMode();
 
-      const status = await sound.getStatusAsync();
-      if (!status.isLoaded) {
-        retryAudio();
-        return;
-      }
-
-      if (status.isPlaying) {
-        await sound.pauseAsync();
+      if (player.playing) {
+        player.pause();
         setIsPlaying(false);
         return;
       }
 
       const { startMs, endMs } = rangeRef.current;
-      const effectiveEnd = endMs ?? (status.durationMillis || 0);
-      if (
-        status.positionMillis < startMs ||
-        (effectiveEnd > startMs && status.positionMillis >= effectiveEnd - 200)
-      ) {
-        await sound.setPositionAsync(startMs);
+      const currentMs = Math.round((player.currentTime || 0) * 1000);
+      const totalMs = Math.round((player.duration || 0) * 1000);
+      const effectiveEnd = endMs ?? totalMs;
+
+      if (currentMs < startMs || (effectiveEnd > startMs && currentMs >= effectiveEnd - 200)) {
+        await player.seekTo(startMs / 1000);
         setPosition(0);
       }
 
-      await sound.playAsync();
+      player.play();
       setIsPlaying(true);
     } catch (err: any) {
       console.error('[useAudioPlayer] Lỗi phát audio:', err);
       setIsPlaying(false);
       setError('Không thể phát audio lúc này. Vui lòng thử lại.');
     }
-  }, [isReady, retryAudio]);
+  }, [isReady]);
 
   const seekTo = useCallback(async (relMillis: number) => {
-    const sound = soundRef.current;
-    if (!sound || !isReady) return;
+    const player = playerRef.current;
+    if (!player || !isReady) return;
     const { startMs, endMs } = rangeRef.current;
-    const target = endMs
+    const targetMs = endMs
       ? Math.min(Math.max(startMs + relMillis, startMs), endMs)
       : Math.max(startMs + relMillis, startMs);
-    await sound.setPositionAsync(target).catch(() => {});
-    setPosition(Math.max(0, target - startMs));
+    await player.seekTo(targetMs / 1000).catch(() => {});
+    setPosition(Math.max(0, targetMs - startMs));
   }, [isReady]);
 
   const skipForward = useCallback(async () => {
@@ -235,14 +220,16 @@ export const useAudioPlayer = () => {
     await seekTo(nextPos);
   }, [position, seekTo]);
 
-  const changeSpeed = useCallback(async (newRate: number) => {
+  const changeSpeed = useCallback((newRate: number) => {
     rateRef.current = newRate;
     setRate(newRate);
-    const sound = soundRef.current;
-    if (!sound || !isReady) return;
-    await sound.setRateAsync(newRate, Platform.OS !== 'web').catch((err) => {
+    const player = playerRef.current;
+    if (!player || !isReady) return;
+    try {
+      player.setPlaybackRate(newRate);
+    } catch (err) {
       console.warn('[useAudioPlayer] Không hỗ trợ đổi tốc độ:', err);
-    });
+    }
   }, [isReady]);
 
   return {

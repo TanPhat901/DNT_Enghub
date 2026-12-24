@@ -29,7 +29,7 @@ export default function ReadingDetailScreen() {
   const [activeTab, setActiveTab] = useState<'READING' | 'VOCAB'>('READING');
   const [showTranslation, setShowTranslation] = useState<boolean>(true);
   
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   // Parsing logic
   const parseBlocks = (en: string, vi?: string) => {

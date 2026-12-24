@@ -1,20 +1,18 @@
-import { Audio } from 'expo-av';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer, type AudioStatus } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { Platform } from 'react-native';
 import { resolveMediaUrl } from './mediaUrl';
 
-let activeSound: Audio.Sound | null = null;
+let activePlayer: AudioPlayer | null = null;
 let activeWebAudio: HTMLAudioElement | null = null;
 let playSeq = 0;
 
 export async function configureAudioPlaybackMode(): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
-    await Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: true,
-      playThroughEarpieceAndroid: false,
+    await setAudioModeAsync({
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
     });
   } catch (err) {
     console.warn('[Audio] Không thể cấu hình Audio mode:', err);
@@ -56,18 +54,26 @@ function cleanupWebAudio(): void {
   }
 }
 
+function cleanupNativePlayer(): void {
+  if (activePlayer) {
+    try {
+      activePlayer.pause();
+      activePlayer.remove();
+    } catch {
+      // ignore
+    }
+    activePlayer = null;
+  }
+}
+
 export async function stopWordAudio(): Promise<void> {
   playSeq += 1;
   cleanupWebAudio();
+  cleanupNativePlayer();
   try {
     await Speech.stop();
   } catch {
     // ignore
-  }
-  if (activeSound) {
-    const prev = activeSound;
-    activeSound = null;
-    await prev.unloadAsync().catch(() => {});
   }
 }
 
@@ -76,9 +82,10 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   const fullUrl = resolveMediaUrl(audioUrl);
 
   cleanupWebAudio();
+  cleanupNativePlayer();
 
   // Trên Web: gọi HTMLAudioElement đồng bộ trong click handler để giữ user gesture,
-  // tránh lỗi Uncaught NotSupportedError từ expo-av và fallback TTS ngay khi URL hỏng.
+  // tránh lỗi Uncaught NotSupportedError và fallback TTS ngay khi URL hỏng.
   if (Platform.OS === 'web') {
     if (!fullUrl || typeof window === 'undefined' || typeof window.Audio === 'undefined') {
       speakNow(fallbackWord);
@@ -127,12 +134,6 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
     // ignore
   }
 
-  if (activeSound) {
-    const prev = activeSound;
-    activeSound = null;
-    await prev.unloadAsync().catch(() => {});
-  }
-
   if (seq !== playSeq) return;
 
   if (!fullUrl) {
@@ -144,41 +145,34 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
     await configureAudioPlaybackMode();
     if (seq !== playSeq) return;
 
-    const { sound, status: initialStatus } = await Audio.Sound.createAsync(
-      { uri: fullUrl },
-      { shouldPlay: false, volume: 1.0 }
-    );
+    const player = createAudioPlayer({ uri: fullUrl });
+    activePlayer = player;
+    player.volume = 1.0;
 
-    if (seq !== playSeq) {
-      await sound.unloadAsync().catch(() => {});
-      return;
-    }
+    let started = false;
+    const loadTimeout = setTimeout(() => {
+      if (!started && seq === playSeq && activePlayer === player && !player.isLoaded) {
+        console.warn('[Audio] Timeout tải audio, fallback TTS:', fullUrl);
+        cleanupNativePlayer();
+        speakNow(fallbackWord);
+      }
+    }, 6000);
 
-    if (!initialStatus.isLoaded) {
-      await sound.unloadAsync().catch(() => {});
-      speakNow(fallbackWord);
-      return;
-    }
-
-    activeSound = sound;
-    sound.setOnPlaybackStatusUpdate((status) => {
-      if (status.isLoaded && status.didJustFinish) {
-        if (activeSound === sound) activeSound = null;
-        sound.unloadAsync().catch(() => {});
-      } else if (!status.isLoaded && status.error) {
-        console.warn('[Audio] Playback error, fallback TTS:', status.error, fullUrl);
-        if (activeSound === sound) activeSound = null;
-        sound.unloadAsync().catch(() => {});
-        if (seq === playSeq) {
-          speakNow(fallbackWord);
-        }
+    player.addListener('playbackStatusUpdate', (status: AudioStatus) => {
+      if (seq !== playSeq || activePlayer !== player) return;
+      if (status.isLoaded) {
+        started = true;
+      }
+      if (status.didJustFinish) {
+        clearTimeout(loadTimeout);
+        cleanupNativePlayer();
       }
     });
 
-    await sound.setVolumeAsync(1.0).catch(() => {});
-    await sound.playAsync();
+    player.play();
   } catch (err) {
     console.warn('[Audio] Lỗi phát audio, fallback TTS:', fullUrl, err);
+    cleanupNativePlayer();
     if (seq === playSeq) {
       speakNow(fallbackWord);
     }
