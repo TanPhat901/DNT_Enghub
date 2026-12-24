@@ -107,6 +107,30 @@ public class MobileAiService {
         String systemInstruction = "Chỉ trả về JSON định dạng sau:\n{\n  \"title\": \"Tiêu đề đề bài\",\n  \"situation\": \"Mô tả bối cảnh / tình huống (Tiếng Việt)\",\n  \"requirement\": \"Yêu cầu bài viết cần có những ý gì (Tiếng Việt)\",\n  \"wordCount\": 150,\n  \"difficulty\": \"Easy/Medium/Hard\",\n  \"suggestedVocabulary\": [\"word1\", \"word2\"],\n  \"suggestedStructures\": [\"structure1\", \"structure2\"]\n}";
         return callGemini(List.of(Map.of("text", prompt)), 0.4, "gemini-1.5-flash", systemInstruction);
     }
+
+    public JsonNode generateTopics(Map<String, Object> payload) {
+        int count = 3;
+        Object countObj = payload.get("count");
+        if (countObj instanceof Number number) {
+            count = Math.max(1, Math.min(10, number.intValue()));
+        }
+        String prompt = "Hãy tạo ra CHÍNH XÁC " + count + " đề bài luyện viết tiếng Anh TOEIC/giao tiếp công sở đa dạng (độ khó Easy, Medium, Hard). Mỗi đề có id duy nhất (string), title, situation (tiếng Việt), requirement (tiếng Việt), wordCount (100-200), difficulty (Easy/Medium/Hard), category (Email/Công việc/Ý kiến cá nhân), suggestedVocabulary (4-6 từ/cụm tiếng Anh), suggestedStructures (2-3 cấu trúc tiếng Anh).";
+        String systemInstruction = "Chỉ trả về JSON array (không có markdown hay text khác):\n[\n  {\n    \"id\": \"topic_1\",\n    \"title\": \"...\",\n    \"situation\": \"...\",\n    \"requirement\": \"...\",\n    \"wordCount\": 150,\n    \"difficulty\": \"Medium\",\n    \"category\": \"Email\",\n    \"suggestedVocabulary\": [\"...\"],\n    \"suggestedStructures\": [\"...\"]\n  }\n]";
+        return callGemini(List.of(Map.of("text", prompt)), 0.7, "gemini-1.5-flash", systemInstruction);
+    }
+
+    public JsonNode generateTranslationSentences(Map<String, Object> payload) {
+        String lang = String.valueOf(payload.getOrDefault("lang", "en")).toLowerCase().equals("vi") ? "vi" : "en";
+        int count = 5;
+        Object countObj = payload.get("count");
+        if (countObj instanceof Number number) {
+            count = Math.max(1, Math.min(10, number.intValue()));
+        }
+        String langLabel = lang.equals("vi") ? "Tiếng Việt (để học viên dịch sang Tiếng Anh)" : "Tiếng Anh (để học viên dịch sang Tiếng Việt)";
+        String prompt = "Hãy tạo CHÍNH XÁC " + count + " câu luyện dịch thực tế phong cách công sở/TOEIC bằng " + langLabel + ", đa dạng độ khó Easy, Medium, Hard.";
+        String systemInstruction = "Chỉ trả về JSON array (không có markdown hay text khác):\n[\n  {\n    \"id\": \"tr_1\",\n    \"text\": \"...\",\n    \"language\": \"" + lang + "\",\n    \"difficulty\": \"Easy\"\n  }\n]";
+        return callGemini(List.of(Map.of("text", prompt)), 0.7, "gemini-1.5-flash", systemInstruction);
+    }
     
     private JsonNode callGemini(List<Map<String, Object>> parts, double temperature, String model, String systemInstruction) {
         String apiKey = properties.getApiKey();

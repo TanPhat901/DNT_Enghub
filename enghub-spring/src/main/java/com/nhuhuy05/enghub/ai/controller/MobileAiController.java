@@ -61,4 +61,14 @@ public class MobileAiController {
     public ResponseEntity<JsonNode> generateTopic(@RequestBody java.util.Map<String, String> payload) {
         return ResponseEntity.ok(mobileAiService.generateTopic(payload));
     }
+
+    @PostMapping("/writing/generate-topics")
+    public ResponseEntity<JsonNode> generateTopics(@RequestBody(required = false) java.util.Map<String, Object> payload) {
+        return ResponseEntity.ok(mobileAiService.generateTopics(payload != null ? payload : java.util.Map.of()));
+    }
+
+    @PostMapping("/writing/generate-translation-sentences")
+    public ResponseEntity<JsonNode> generateTranslationSentences(@RequestBody(required = false) java.util.Map<String, Object> payload) {
+        return ResponseEntity.ok(mobileAiService.generateTranslationSentences(payload != null ? payload : java.util.Map.of()));
+    }
 }
