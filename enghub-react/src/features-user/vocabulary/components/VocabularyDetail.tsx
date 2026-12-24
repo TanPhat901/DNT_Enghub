@@ -24,9 +24,10 @@ const fallbackReviewOptions: VocabularyReviewOption[] = ratingOrder.map((rating)
   nextReviewAt: null,
 }));
 
-const playAudio = (url: string | null) => {
-  if (!url) return;
-  void new Audio(url).play();
+import { playVocabularyAudio } from '../utils/playVocabularyAudio';
+
+const playAudio = (url: string | null, wordText?: string) => {
+  playVocabularyAudio(url, wordText);
 };
 
 export const VocabularyDetail = () => {
@@ -218,7 +219,7 @@ const WordsPanel = ({ words }: { words: Vocabulary[] }) => {
               </div>
               {word.pronunciation && <p className="mt-1 text-sm font-semibold text-[#667085]">{word.pronunciation}</p>}
             </div>
-            <AudioButton audioUrl={word.audioUrl} label={`Nghe phát âm ${word.word}`} />
+            <AudioButton audioUrl={word.audioUrl} word={word.word} label={`Nghe phát âm ${word.word}`} />
           </div>
 
           <div className="mt-4 space-y-3">
@@ -303,7 +304,7 @@ const FlashcardPanel = ({
             <h2 className="break-words text-4xl font-black leading-tight text-[#111827]">{currentWord.word}</h2>
             <div className="mt-4 flex items-center justify-center gap-3">
               {currentWord.pronunciation && <p className="text-base font-semibold text-[#667085]">{currentWord.pronunciation}</p>}
-              <AudioButton audioUrl={currentWord.audioUrl} label={`Nghe phát âm ${currentWord.word}`} />
+              <AudioButton audioUrl={currentWord.audioUrl} word={currentWord.word} label={`Nghe phát âm ${currentWord.word}`} />
             </div>
           </div>
         ) : (
@@ -371,14 +372,14 @@ const CardButton = ({ children, onFlip }: { children: ReactNode; onFlip: () => v
   </div>
 );
 
-const AudioButton = ({ audioUrl, label }: { audioUrl: string | null; label: string }) => (
+const AudioButton = ({ audioUrl, word, label }: { audioUrl: string | null; word?: string; label: string }) => (
   <button
     type="button"
     onClick={(event) => {
       event.stopPropagation();
-      playAudio(audioUrl);
+      playAudio(audioUrl, word);
     }}
-    disabled={!audioUrl}
+    disabled={!audioUrl && !word}
     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#d8dced] bg-white text-[#505f76] transition hover:border-[#004ac6] hover:text-[#004ac6] disabled:cursor-not-allowed disabled:opacity-40"
     aria-label={label}
     title={label}

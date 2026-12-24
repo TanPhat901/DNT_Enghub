@@ -61,9 +61,10 @@ const toForm = (word: Vocabulary): WordForm => ({
   topicIds: word.topics.map((topic) => topic.id),
 });
 
-const playAudio = (url: string | null) => {
-  if (!url) return;
-  void new Audio(url).play();
+import { playVocabularyAudio } from '../utils/playVocabularyAudio';
+
+const playAudio = (url: string | null, wordText?: string) => {
+  playVocabularyAudio(url, wordText);
 };
 
 export const AdminVocabularyWordsPage = () => {
