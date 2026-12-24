@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { register } from '@/src/features/auth/api';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showAlert } from '@/src/core/utils/alert';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -16,19 +17,17 @@ export default function RegisterScreen() {
 
   const handleRegister = async () => {
     if (!email || !password || !fullName) {
-      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin');
+      showAlert('Lỗi', 'Vui lòng nhập đầy đủ thông tin');
       return;
     }
 
     try {
       setIsLoading(true);
       await register(email, password, fullName);
-      Alert.alert('Thành công', 'Đăng ký thành công! Hãy đăng nhập.', [
-        { text: 'OK', onPress: () => router.back() }
-      ]);
+      showAlert('Thành công', 'Đăng ký thành công! Hãy đăng nhập.', () => router.back());
     } catch (error: any) {
       const msg = error?.response?.data?.message || 'Đăng ký thất bại. Email có thể đã tồn tại.';
-      Alert.alert('Lỗi', msg);
+      showAlert('Lỗi', msg);
     } finally {
       setIsLoading(false);
     }

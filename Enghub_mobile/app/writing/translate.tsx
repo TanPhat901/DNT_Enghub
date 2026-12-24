@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mockTranslationViToEn, mockTranslationEnToVi } from '@/src/features/writing/mockApi';
 import { TranslationSentence, AiTranslationEvaluation } from '@/src/features/writing/types';
 import { AiWritingService } from '@/src/features/writing/services/aiWritingService';
 import AppCard from '@/src/core/components/ui/AppCard';
+import { showAlert } from '@/src/core/utils/alert';
 
 export default function TranslateScreen() {
   const { lang } = useLocalSearchParams();
@@ -22,7 +23,7 @@ export default function TranslateScreen() {
 
   const handleSubmit = async () => {
     if (!content.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập bản dịch của bạn.');
+      showAlert('Lỗi', 'Vui lòng nhập bản dịch của bạn.');
       return;
     }
 
@@ -36,7 +37,7 @@ export default function TranslateScreen() {
       }
       setResult(evaluation);
     } catch (error: any) {
-      Alert.alert('Lỗi', error.message || 'Không thể đánh giá bản dịch lúc này.');
+      showAlert('Lỗi', error.message || 'Không thể đánh giá bản dịch lúc này.');
     } finally {
       setIsEvaluating(false);
     }

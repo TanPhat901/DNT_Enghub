@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, useWindowDimensions, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, useWindowDimensions, Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import AppCard from '@/src/core/components/ui/AppCard';
 import { useState } from 'react';
+import { showAlert } from '@/src/core/utils/alert';
 
 const mockVocabularyDb = [
   { id: 1, word: 'abandon', meaning_vi: 'từ bỏ', pronunciation: '/əˈbæn.dən/' },
@@ -69,17 +70,36 @@ export default function HomeScreen() {
     }
   };
 
+  const pickFromLibrary = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      showAlert('Lỗi', 'Cần quyền truy cập thư viện ảnh!');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: 'images',
+      allowsEditing: true,
+      quality: 0.8,
+    });
+    processScanResult(result);
+  };
+
   const handleScan = () => {
+    if (Platform.OS === 'web') {
+      pickFromLibrary();
+      return;
+    }
+
     Alert.alert(
-      "Quét từ vựng",
-      "Bạn muốn sử dụng hình ảnh từ đâu?",
+      'Quét từ vựng',
+      'Bạn muốn sử dụng hình ảnh từ đâu?',
       [
         {
-          text: "Máy ảnh",
+          text: 'Máy ảnh',
           onPress: async () => {
             const { status } = await ImagePicker.requestCameraPermissionsAsync();
             if (status !== 'granted') {
-              Alert.alert("Lỗi", "Cần quyền truy cập máy ảnh!");
+              showAlert('Lỗi', 'Cần quyền truy cập máy ảnh!');
               return;
             }
             const result = await ImagePicker.launchCameraAsync({
@@ -90,22 +110,10 @@ export default function HomeScreen() {
           }
         },
         {
-          text: "Thư viện ảnh",
-          onPress: async () => {
-            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-            if (status !== 'granted') {
-              Alert.alert("Lỗi", "Cần quyền truy cập thư viện ảnh!");
-              return;
-            }
-            const result = await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: 'images',
-              allowsEditing: true,
-              quality: 0.8,
-            });
-            processScanResult(result);
-          }
+          text: 'Thư viện ảnh',
+          onPress: pickFromLibrary
         },
-        { text: "Hủy", style: "cancel" }
+        { text: 'Hủy', style: 'cancel' }
       ]
     );
   };

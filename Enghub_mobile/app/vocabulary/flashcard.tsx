@@ -48,6 +48,16 @@ export default function FlashcardScreen() {
   const { words, isLoading, handleLearn: learn, handleReview: review } = useWords(Number(topicId), mode as string);
 
   useEffect(() => {
+    Audio.setAudioModeAsync({
+      playsInSilentModeIOS: true,
+      staysActiveInBackground: false,
+      shouldDuckAndroid: true,
+    }).catch((err) => {
+      console.warn('Không thể cấu hình Audio mode:', err);
+    });
+  }, []);
+
+  useEffect(() => {
     if (words.length > 0) {
       setDeck(words);
     }

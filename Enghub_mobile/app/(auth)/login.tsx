@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useAuthStore } from '@/src/features/auth/store';
 import { useRouter } from 'expo-router';
 import { login, getMyInfo } from '@/src/features/auth/api';
-import * as SecureStore from 'expo-secure-store';
 import { TOKEN_KEY } from '@/src/core/api/apiClient';
+import { setSecureItem } from '@/src/core/storage/secureStorage';
+import { showAlert } from '@/src/core/utils/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +20,7 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ email và mật khẩu');
+      showAlert('Lỗi', 'Vui lòng nhập đầy đủ email và mật khẩu');
       return;
     }
 
@@ -28,9 +29,8 @@ export default function LoginScreen() {
       // Gọi API đăng nhập
       const token = await login(email, password);
       
-      // LƯU Ý QUAN TRỌNG: Phải lưu token vào SecureStore ngay lập tức
-      // để axios interceptor có thể đính kèm vào request tiếp theo
-      await SecureStore.setItemAsync(TOKEN_KEY, token);
+      // Lưu token ngay để axios interceptor có thể đính kèm vào request tiếp theo
+      await setSecureItem(TOKEN_KEY, token);
 
       // Gọi API lấy thông tin cá nhân
       // Tạm thời mock user nếu API myInfo lỗi để app không bị crash ở bước này
@@ -52,7 +52,7 @@ export default function LoginScreen() {
     } catch (error: any) {
       console.error('Login error:', error);
       const msg = error?.response?.data?.message || error?.message || 'Sai tài khoản hoặc mật khẩu';
-      Alert.alert('Đăng nhập thất bại', msg);
+      showAlert('Đăng nhập thất bại', msg);
     } finally {
       setIsLoading(false);
     }

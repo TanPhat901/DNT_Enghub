@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/src/features/auth/store';
 import { updateProfile } from '@/src/features/auth/api';
 import AppButton from '@/src/core/components/ui/AppButton';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
+import { showAlert } from '@/src/core/utils/alert';
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function EditProfileScreen() {
     if (!user || !token) return;
     
     if (!fullName.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập họ tên!');
+      showAlert('Lỗi', 'Vui lòng nhập họ tên!');
       return;
     }
 
@@ -44,12 +45,10 @@ export default function EditProfileScreen() {
       
       const updatedUser = await updateProfile(user.id, dataToUpdate);
       await setAuth(token, updatedUser); // Update zustand store & storage
-      Alert.alert('Thành công', 'Đã cập nhật hồ sơ cá nhân.', [
-        { text: 'OK', onPress: () => router.back() }
-      ]);
+      showAlert('Thành công', 'Đã cập nhật hồ sơ cá nhân.', () => router.back());
     } catch (error: any) {
       const msg = error.response?.data?.message || 'Không thể cập nhật hồ sơ. Vui lòng thử lại.';
-      Alert.alert('Lỗi', msg);
+      showAlert('Lỗi', msg);
     } finally {
       setIsLoading(false);
     }

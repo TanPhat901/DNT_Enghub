@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { mockWritingTopics } from '@/src/features/writing/mockApi';
 import { WritingTopic, AiWritingEvaluation } from '@/src/features/writing/types';
 import { AiWritingService } from '@/src/features/writing/services/aiWritingService';
 import AppCard from '@/src/core/components/ui/AppCard';
+import { showAlert } from '@/src/core/utils/alert';
 
 export default function PracticeScreen() {
   const { customTopic } = useLocalSearchParams<{ customTopic?: string }>();
@@ -32,7 +33,7 @@ export default function PracticeScreen() {
   const handleSubmit = async () => {
     if (!selectedTopic) return;
     if (wordCount < 10) {
-      Alert.alert('Lỗi', 'Bài viết quá ngắn. Hãy viết ít nhất 10 từ.');
+      showAlert('Lỗi', 'Bài viết quá ngắn. Hãy viết ít nhất 10 từ.');
       return;
     }
 
@@ -45,7 +46,7 @@ export default function PracticeScreen() {
       // we'll just show it here in a simple state for now, or you could set it in a store/context.
       setResult(evaluation);
     } catch (error: any) {
-      Alert.alert('Lỗi', error.message || 'Không thể chấm điểm bài viết lúc này.');
+      showAlert('Lỗi', error.message || 'Không thể chấm điểm bài viết lúc này.');
     } finally {
       setIsEvaluating(false);
     }

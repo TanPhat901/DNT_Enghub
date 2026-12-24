@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Alert, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AiWritingService } from '@/src/features/writing/services/aiWritingService';
 import { AiGeneratedTopic, WritingTopic } from '@/src/features/writing/types';
 import AppCard from '@/src/core/components/ui/AppCard';
+import { showAlert } from '@/src/core/utils/alert';
 
 export default function GenerateTopicScreen() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function GenerateTopicScreen() {
       
       setGeneratedTopic(newTopic);
     } catch (error: any) {
-      Alert.alert('Lỗi', error.message || 'Không thể tạo đề bài lúc này.');
+      showAlert('Lỗi', error.message || 'Không thể tạo đề bài lúc này.');
     } finally {
       setIsGenerating(false);
     }
