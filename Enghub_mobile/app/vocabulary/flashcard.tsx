@@ -179,7 +179,7 @@ export default function FlashcardScreen() {
       <View style={styles.cardContainer}>
         {/* Mặt trước */}
         <Animated.View
-          style={[styles.card, frontAnimatedStyle]}
+          style={[styles.card, frontAnimatedStyle, { pointerEvents: isFlipped ? 'none' : 'auto' }]}
           pointerEvents={isFlipped ? 'none' : 'auto'}
         >
           <TouchableOpacity style={styles.cardTouchable} activeOpacity={0.9} onPress={flipCard}>
@@ -198,7 +198,7 @@ export default function FlashcardScreen() {
 
         {/* Mặt sau */}
         <Animated.View
-          style={[styles.card, styles.cardBack, backAnimatedStyle]}
+          style={[styles.card, styles.cardBack, backAnimatedStyle, { pointerEvents: isFlipped ? 'auto' : 'none' }]}
           pointerEvents={isFlipped ? 'auto' : 'none'}
         >
           <TouchableOpacity style={styles.cardTouchable} activeOpacity={0.9} onPress={flipCard}>

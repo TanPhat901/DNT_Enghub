@@ -25,17 +25,6 @@ export function configureAudioPlaybackMode(): Promise<void> {
   return audioModePromise;
 }
 
-function pickEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  if (!voices || voices.length === 0) return null;
-  return (
-    voices.find((v) => v.lang.toLowerCase() === 'en-us') ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en-')) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
-    voices.find((v) => v.default) ||
-    voices[0]
-  );
-}
-
 function speakOnWeb(text: string, seq: number): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     console.warn('[Audio] Trình duyệt không hỗ trợ Web Speech API');
@@ -51,16 +40,8 @@ function speakOnWeb(text: string, seq: number): void {
         synth.resume();
       }
       const utterance = new SpeechSynthesisUtterance(text);
-      const voices = synth.getVoices();
-      const voice = pickEnglishVoice(voices);
-      if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang;
-      } else {
-        utterance.lang = 'en-US';
-      }
+      utterance.lang = 'en-US';
       utterance.rate = 0.9;
-      utterance.pitch = 1.0;
       utterance.volume = 1.0;
 
       utterance.onend = () => {
@@ -76,34 +57,18 @@ function speakOnWeb(text: string, seq: number): void {
       };
 
       activeWebUtterance = utterance;
+      console.log('[Audio] Web speak:', text);
       synth.speak(utterance);
     } catch (err) {
       console.warn('[Audio] Không thể phát Web TTS:', err);
     }
   };
 
-  const startSpeaking = () => {
-    if (synth.getVoices().length === 0) {
-      let triggered = false;
-      const fireOnce = () => {
-        if (triggered) return;
-        triggered = true;
-        synth.onvoiceschanged = null;
-        runUtterance();
-      };
-      synth.onvoiceschanged = fireOnce;
-      setTimeout(fireOnce, 150);
-    } else {
-      runUtterance();
-    }
-  };
-
-  // Chromium/Edge nuốt utterance mới nếu gọi cancel() và speak() cùng 1 tick
   if (synth.speaking || synth.pending) {
     synth.cancel();
-    setTimeout(startSpeaking, 60);
+    setTimeout(runUtterance, 60);
   } else {
-    startSpeaking();
+    runUtterance();
   }
 }
 
