@@ -3,35 +3,10 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getVocabulary, VocabularyResponse, learnWord } from '@/src/features/vocabulary/api';
-import { isWordSaved, saveWordId, unsaveWordId } from '@/src/features/vocabulary/mockSavedApi';
+import { isWordSaved, saveWordId, unsaveWordId } from '@/src/features/vocabulary/savedWordsStorage';
 import { Ionicons } from '@expo/vector-icons';
-import { Audio } from 'expo-av';
-import * as Speech from 'expo-speech';
+import { playWordAudio, stopWordAudio } from '@/src/core/utils/audio';
 import AppButton from '@/src/core/components/ui/AppButton';
-import { API_BASE_URL } from '@/src/core/api/apiClient';
-
-const getAudioUrl = (url: string) => {
-  if (!url) return '';
-  let finalUrl = url.trim();
-  const baseUrl = API_BASE_URL.replace(/\/enghub$/, '');
-  
-  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
-    finalUrl = finalUrl.startsWith('/') ? `${baseUrl}${finalUrl}` : `${baseUrl}/${finalUrl}`;
-  }
-  
-  if (finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1')) {
-    finalUrl = finalUrl.replace(/http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
-  }
-  
-  if (finalUrl.startsWith('http://') && finalUrl.includes('cloudinary.com')) {
-    finalUrl = finalUrl.replace('http://', 'https://');
-  }
-  
-  finalUrl = encodeURI(finalUrl);
-  console.log('[Audio URL Debug] Original URL:', url);
-  console.log('[Audio URL Debug] Final URL:', finalUrl);
-  return finalUrl;
-};
 
 export default function WordDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -48,7 +23,7 @@ export default function WordDetailScreen() {
     fetchWord();
     checkSaved();
     return () => {
-      Speech.stop();
+      stopWordAudio();
     };
   }, [wordId]);
 
@@ -89,26 +64,9 @@ export default function WordDetailScreen() {
     }
   };
 
-  const playSound = async () => {
+  const playSound = () => {
     if (!word) return;
-    if (word.audio_url) {
-      try {
-        const fullUrl = getAudioUrl(word.audio_url);
-        console.log('[Audio URL Debug] Attempting to play:', fullUrl);
-        const { sound } = await Audio.Sound.createAsync({ uri: fullUrl });
-        await sound.playAsync();
-        sound.setOnPlaybackStatusUpdate((status) => {
-          if (status.isLoaded && status.didJustFinish) {
-            sound.unloadAsync();
-          }
-        });
-      } catch (error) {
-        console.log('Audio file unavailable (404), falling back to TTS.');
-        Speech.speak(word.word, { language: 'en-US', rate: 0.9 });
-      }
-    } else {
-      Speech.speak(word.word, { language: 'en-US', rate: 0.9 });
-    }
+    playWordAudio(word.audio_url, word.word);
   };
 
   const askAi = () => {

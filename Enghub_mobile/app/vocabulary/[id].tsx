@@ -7,32 +7,9 @@ import { VocabularyWord } from '@/src/features/vocabulary/api';
 import AppCard from '@/src/core/components/ui/AppCard';
 import AppButton from '@/src/core/components/ui/AppButton';
 import { Ionicons } from '@expo/vector-icons';
-import * as Speech from 'expo-speech';
-import { Audio } from 'expo-av';
+import { playWordAudio, stopWordAudio } from '@/src/core/utils/audio';
 import { useWords } from '@/src/features/vocabulary/hooks';
-import { getSavedWordIds } from '@/src/features/vocabulary/mockSavedApi';
-import { API_BASE_URL } from '@/src/core/api/apiClient';
-
-const getAudioUrl = (url: string) => {
-  if (!url) return '';
-  let finalUrl = url.trim();
-  const baseUrl = API_BASE_URL.replace(/\/enghub$/, '');
-  
-  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
-    finalUrl = finalUrl.startsWith('/') ? `${baseUrl}${finalUrl}` : `${baseUrl}/${finalUrl}`;
-  }
-  
-  if (finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1')) {
-    finalUrl = finalUrl.replace(/http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
-  }
-  
-  if (finalUrl.startsWith('http://') && finalUrl.includes('cloudinary.com')) {
-    finalUrl = finalUrl.replace('http://', 'https://');
-  }
-  
-  finalUrl = encodeURI(finalUrl);
-  return finalUrl;
-};
+import { getSavedWordIds } from '@/src/features/vocabulary/savedWordsStorage';
 
 export default function TopicDetailScreen() {
   const { id } = useLocalSearchParams();
@@ -50,7 +27,7 @@ export default function TopicDetailScreen() {
 
   React.useEffect(() => {
     return () => {
-      Speech.stop();
+      stopWordAudio();
     };
   }, []);
 
@@ -100,29 +77,11 @@ export default function TopicDetailScreen() {
               )}
             </View>
           <TouchableOpacity
-          style={styles.audioBtn}
-          onPress={async () => {
-            if (item.audio_url) {
-               try {
-                 const fullUrl = getAudioUrl(item.audio_url);
-                 const { sound } = await Audio.Sound.createAsync({ uri: fullUrl });
-                 await sound.playAsync();
-                 sound.setOnPlaybackStatusUpdate((status) => {
-                   if (status.isLoaded && status.didJustFinish) {
-                     sound.unloadAsync();
-                   }
-                 });
-               } catch (error) {
-                 console.log('Audio file unavailable (404), falling back to TTS.');
-                 Speech.speak(item.word, { language: 'en-US', rate: 0.9 });
-               }
-            } else {
-               Speech.speak(item.word, { language: 'en-US', rate: 0.9 });
-            }
-          }}
-        >
-          <Ionicons name="volume-medium" size={24} color="#1D4ED8" />
-        </TouchableOpacity>
+            style={styles.audioBtn}
+            onPress={() => playWordAudio(item.audio_url, item.word)}
+          >
+            <Ionicons name="volume-medium" size={24} color="#1D4ED8" />
+          </TouchableOpacity>
       </View>
       <View style={styles.divider} />
       <Text style={styles.meaning}>{item.meaning_vi}</Text>

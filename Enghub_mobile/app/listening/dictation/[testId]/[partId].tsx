@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform, TouchableWithoutFeedback, Keyboard } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,8 +36,21 @@ export default function DictationScreen() {
   const [sessionResult, setSessionResult] = useState<{ xpGained: number; streak: number } | null>(null);
 
   useEffect(() => {
-    if (currentGroup?.sentences?.[0]?.audio_url) {
-      audio.loadAudio(currentGroup.sentences[0].audio_url);
+    const sentences = currentGroup?.sentences || [];
+    const audioSentence = sentences.find((s) => !!s.audio_url?.trim());
+    if (audioSentence?.audio_url) {
+      const startValues = sentences
+        .map((s) => s.start_ms)
+        .filter((v): v is number => typeof v === 'number' && v >= 0);
+      const endValues = sentences
+        .map((s) => s.end_ms)
+        .filter((v): v is number => typeof v === 'number' && v > 0);
+      const startMs = startValues.length > 0 ? Math.min(...startValues) : null;
+      const endMs = endValues.length > 0 ? Math.max(...endValues) : null;
+
+      audio.loadAudio(audioSentence.audio_url, { startMs, endMs });
+    } else if (currentGroup) {
+      audio.loadAudio('');
     }
     dictation.resetDictation();
     setSessionResult(null);
@@ -103,8 +116,7 @@ export default function DictationScreen() {
       style={{ flex: 1 }} 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
           <Stack.Screen options={{ headerShown: false }} />
           
           {/* Header */}
@@ -124,7 +136,7 @@ export default function DictationScreen() {
             </View>
           </View>
 
-          <ScrollView contentContainerStyle={styles.content}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {/* Instruction */}
             <View style={styles.instructionCard}>
               <Ionicons name="information-circle" size={20} color="#3B82F6" style={{ marginRight: 8 }} />
@@ -135,10 +147,13 @@ export default function DictationScreen() {
             <AudioPlayer 
               isPlaying={audio.isPlaying}
               isBuffering={audio.isBuffering}
+              isReady={audio.isReady}
+              error={audio.error}
               position={audio.position}
               duration={audio.duration}
               rate={audio.rate}
               onPlayPause={audio.handlePlayPause}
+              onRetry={audio.retryAudio}
               onSeek={audio.seekTo}
               onSkipForward={audio.skipForward}
               onSkipBackward={audio.skipBackward}
@@ -220,8 +235,7 @@ export default function DictationScreen() {
               style={styles.navBtn}
             />
           </View>
-        </View>
-      </TouchableWithoutFeedback>
+      </View>
     </KeyboardAvoidingView>
   );
 }

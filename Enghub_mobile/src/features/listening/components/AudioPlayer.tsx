@@ -6,10 +6,13 @@ import Slider from '@react-native-community/slider';
 interface AudioPlayerProps {
   isPlaying: boolean;
   isBuffering: boolean;
+  isReady?: boolean;
+  error?: string | null;
   position: number;
   duration: number;
   rate: number;
   onPlayPause: () => void;
+  onRetry?: () => void;
   onSeek: (value: number) => void;
   onSkipForward: () => void;
   onSkipBackward: () => void;
@@ -27,28 +30,49 @@ const formatTime = (ms: number) => {
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   isPlaying,
   isBuffering,
+  isReady = true,
+  error = null,
   position,
   duration,
   rate,
   onPlayPause,
+  onRetry,
   onSeek,
   onSkipForward,
   onSkipBackward,
   onChangeSpeed,
 }) => {
+  const isDisabled = isBuffering || !isReady;
+
   return (
     <View style={styles.container}>
+      {error && (
+        <View style={styles.errorRow}>
+          <Ionicons name="alert-circle-outline" size={18} color="#DC2626" />
+          <Text style={styles.errorText}>{error}</Text>
+          {onRetry && (
+            <TouchableOpacity style={styles.retryBtn} onPress={onRetry}>
+              <Text style={styles.retryText}>Thử lại</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
       <View style={styles.topRow}>
         <TouchableOpacity style={styles.speedBtn} onPress={onChangeSpeed}>
           <Text style={styles.speedText}>{rate}x</Text>
         </TouchableOpacity>
         
         <View style={styles.controlsRow}>
-          <TouchableOpacity style={styles.skipBtn} onPress={onSkipBackward}>
-            <Ionicons name="play-back" size={24} color="#64748B" />
+          <TouchableOpacity style={styles.skipBtn} onPress={onSkipBackward} disabled={isDisabled}>
+            <Ionicons name="play-back" size={24} color={isDisabled ? "#CBD5E1" : "#64748B"} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.playBtn} onPress={onPlayPause} disabled={isBuffering}>
+          <TouchableOpacity
+            style={[styles.playBtn, isDisabled && styles.playBtnDisabled]}
+            onPress={onPlayPause}
+            disabled={isDisabled}
+          >
             {isBuffering ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
@@ -56,8 +80,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.skipBtn} onPress={onSkipForward}>
-            <Ionicons name="play-forward" size={24} color="#64748B" />
+          <TouchableOpacity style={styles.skipBtn} onPress={onSkipForward} disabled={isDisabled}>
+            <Ionicons name="play-forward" size={24} color={isDisabled ? "#CBD5E1" : "#64748B"} />
           </TouchableOpacity>
         </View>
         <View style={{ width: 40 }} />
@@ -69,8 +93,9 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           style={styles.slider}
           minimumValue={0}
           maximumValue={duration || 1}
-          value={position}
+          value={Math.min(position, duration || 1)}
           onSlidingComplete={onSeek}
+          disabled={isDisabled || duration <= 0}
           minimumTrackTintColor="#EF4444"
           maximumTrackTintColor="#E2E8F0"
           thumbTintColor="#EF4444"
@@ -116,6 +141,35 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 4,
+  },
+  playBtnDisabled: {
+    opacity: 0.6,
+  },
+  errorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+    gap: 8,
+  },
+  errorText: {
+    flex: 1,
+    color: '#B91C1C',
+    fontSize: 12,
+  },
+  retryBtn: {
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
   skipBtn: {
     padding: 8,

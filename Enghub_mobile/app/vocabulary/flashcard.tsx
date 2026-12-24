@@ -5,33 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming, Easing, FadeIn, FadeOut } from 'react-native-reanimated';
 import AppButton from '@/src/core/components/ui/AppButton';
 import { Ionicons } from '@expo/vector-icons';
-import { Audio } from 'expo-av';
-import * as Speech from 'expo-speech';
 import { useWords } from '@/src/features/vocabulary/hooks';
 import { VocabularyWord } from '@/src/features/vocabulary/api';
-import { API_BASE_URL } from '@/src/core/api/apiClient';
+import { playWordAudio, stopWordAudio } from '@/src/core/utils/audio';
 import { AiContextService } from '@/src/features/vocabulary/services/aiContextService';
-
-const getAudioUrl = (url: string) => {
-  if (!url) return '';
-  let finalUrl = url.trim();
-  const baseUrl = API_BASE_URL.replace(/\/enghub$/, '');
-  
-  if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
-    finalUrl = finalUrl.startsWith('/') ? `${baseUrl}${finalUrl}` : `${baseUrl}/${finalUrl}`;
-  }
-  
-  if (finalUrl.includes('localhost') || finalUrl.includes('127.0.0.1')) {
-    finalUrl = finalUrl.replace(/http:\/\/(localhost|127\.0\.0\.1)(:\d+)?/, baseUrl);
-  }
-  
-  if (finalUrl.startsWith('http://') && finalUrl.includes('cloudinary.com')) {
-    finalUrl = finalUrl.replace('http://', 'https://');
-  }
-  
-  finalUrl = encodeURI(finalUrl);
-  return finalUrl;
-};
 
 export default function FlashcardScreen() {
   const { topicId, mode } = useLocalSearchParams();
@@ -48,16 +25,6 @@ export default function FlashcardScreen() {
   const { words, isLoading, handleLearn: learn, handleReview: review } = useWords(Number(topicId), mode as string);
 
   useEffect(() => {
-    Audio.setAudioModeAsync({
-      playsInSilentModeIOS: true,
-      staysActiveInBackground: false,
-      shouldDuckAndroid: true,
-    }).catch((err) => {
-      console.warn('Không thể cấu hình Audio mode:', err);
-    });
-  }, []);
-
-  useEffect(() => {
     if (words.length > 0) {
       setDeck(words);
     }
@@ -65,7 +32,7 @@ export default function FlashcardScreen() {
 
   useEffect(() => {
     return () => {
-      Speech.stop();
+      stopWordAudio();
     };
   }, []);
 
@@ -110,27 +77,10 @@ export default function FlashcardScreen() {
     nextWord();
   };
 
-  const playSound = async () => {
+  const playSound = () => {
     const wordObj = deck[currentIndex];
-    if (wordObj.audio_url) {
-      try {
-        const fullUrl = getAudioUrl(wordObj.audio_url);
-        const { sound } = await Audio.Sound.createAsync({ uri: fullUrl });
-        await sound.playAsync();
-        // Xoá bộ nhớ sau khi phát xong để tránh rò rỉ bộ nhớ
-        sound.setOnPlaybackStatusUpdate((status) => {
-          if (status.isLoaded && status.didJustFinish) {
-            sound.unloadAsync();
-          }
-        });
-      } catch (error) {
-        console.log('Audio file unavailable (404), falling back to TTS.');
-        Speech.speak(wordObj.word, { language: 'en-US', rate: 0.9 });
-      }
-    } else {
-      // Đọc Text-to-Speech tiếng Anh nếu không có audioUrl
-      Speech.speak(wordObj.word, { language: 'en-US', rate: 0.9 });
-    }
+    if (!wordObj) return;
+    playWordAudio(wordObj.audio_url, wordObj.word);
   };
 
   const askAi = async () => {
