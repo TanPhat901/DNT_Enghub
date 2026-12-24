@@ -244,7 +244,8 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   cleanupWebAudio();
   cleanupNativePlayer();
 
-  // Trên Web: phát đồng bộ trong click handler, fallback Web SpeechSynthesis nếu URL rỗng/lỗi
+  // Trên Web: chỉ phát <audio> khi đã preload thành công để giữ user gesture
+  // và tránh Uncaught NotSupportedError; nếu chưa sẵn sàng hoặc lỗi thì đọc TTS đồng bộ ngay.
   if (Platform.OS === 'web') {
     if (!fullUrl || failedUrls.has(fullUrl) || typeof window === 'undefined' || typeof window.Audio === 'undefined') {
       speakNow(fallbackWord, seq);
@@ -252,16 +253,18 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
     }
 
     const usePreloaded = preloadedWebAudio?.url === fullUrl && preloadedWebAudio.ready;
-    const webAudio = usePreloaded ? preloadedWebAudio!.el : new window.Audio();
-    if (usePreloaded) {
-      preloadedWebAudio = null;
-      try {
-        webAudio.currentTime = 0;
-      } catch {
-        // ignore
-      }
-    } else {
-      webAudio.preload = 'auto';
+    if (!usePreloaded) {
+      preloadWordAudio(audioUrl);
+      speakNow(fallbackWord, seq);
+      return;
+    }
+
+    const webAudio = preloadedWebAudio!.el;
+    preloadedWebAudio = null;
+    try {
+      webAudio.currentTime = 0;
+    } catch {
+      // ignore
     }
 
     let fellBack = false;
@@ -284,13 +287,14 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
       }
     };
     webAudio.onerror = () => fallbackToTts(webAudio.error?.message || 'media error');
-    if (!usePreloaded) {
-      webAudio.src = fullUrl;
-    }
 
-    const playPromise = webAudio.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch((err) => fallbackToTts(err));
+    try {
+      const playPromise = webAudio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err) => fallbackToTts(err));
+      }
+    } catch (err) {
+      fallbackToTts(err);
     }
     return;
   }
