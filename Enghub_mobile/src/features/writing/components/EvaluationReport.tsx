@@ -84,7 +84,7 @@ export const EvaluationReport: React.FC<EvaluationReportProps> = (props) => {
                 <View style={styles.errorHeader}>
                   <Text style={styles.errorType}>{error.errorType}</Text>
                 </View>
-                <Text style={styles.originalText}>"{error.originalText}"</Text>
+                <Text style={styles.originalText}>&ldquo;{error.originalText}&rdquo;</Text>
                 <Text style={styles.correctionText}>→ {error.correction}</Text>
                 <Text style={styles.explanationText}>{error.explanation}</Text>
               </View>
@@ -128,9 +128,9 @@ export const EvaluationReport: React.FC<EvaluationReportProps> = (props) => {
           <Text style={styles.sectionTitle}>Phân Tích Lỗi ({data.errors.length})</Text>
           {data.errors.map((error, idx) => (
             <View key={idx} style={styles.errorItem}>
-              <Text style={styles.originalText}>Từ gốc: "{error.originalSegment}"</Text>
-              <Text style={styles.wrongText}>Bạn dịch: "{error.userTranslation}"</Text>
-              <Text style={styles.correctionText}>Sửa thành: "{error.correction}"</Text>
+              <Text style={styles.originalText}>Từ gốc: &ldquo;{error.originalSegment}&rdquo;</Text>
+              <Text style={styles.wrongText}>Bạn dịch: &ldquo;{error.userTranslation}&rdquo;</Text>
+              <Text style={styles.correctionText}>Sửa thành: &ldquo;{error.correction}&rdquo;</Text>
               <Text style={styles.explanationText}>{error.explanation}</Text>
             </View>
           ))}

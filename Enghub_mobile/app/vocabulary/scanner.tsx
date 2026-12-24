@@ -101,7 +101,7 @@ export default function VocabularyScannerScreen() {
         {item.example_sentence_en && (
           <View style={styles.extraInfoBox}>
             <Text style={styles.extraInfoLabel}>Ví dụ:</Text>
-            <Text style={styles.extraInfoText}>"{item.example_sentence_en}"</Text>
+            <Text style={styles.extraInfoText}>&ldquo;{item.example_sentence_en}&rdquo;</Text>
             {item.example_sentence_vi && (
               <Text style={styles.extraInfoSubText}>{item.example_sentence_vi}</Text>
             )}
