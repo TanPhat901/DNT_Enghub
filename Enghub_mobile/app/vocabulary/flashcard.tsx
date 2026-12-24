@@ -171,19 +171,41 @@ export default function FlashcardScreen() {
 
       <View style={styles.cardContainer}>
         {/* Mặt trước */}
-        <Animated.View style={[styles.card, frontAnimatedStyle]}>
+        <Animated.View
+          style={[styles.card, frontAnimatedStyle]}
+          pointerEvents={isFlipped ? 'none' : 'auto'}
+        >
           <TouchableOpacity style={styles.cardTouchable} activeOpacity={0.9} onPress={flipCard}>
             <Text style={styles.wordTitle}>{currentWord.word}</Text>
             <Text style={styles.flipHint}>Chạm để lật</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.frontAudioBtn}
+            onPress={playSound}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityLabel="Nghe phát âm"
+          >
+            <Ionicons name="volume-high" size={28} color="#1D4ED8" />
+          </TouchableOpacity>
         </Animated.View>
 
         {/* Mặt sau */}
-        <Animated.View style={[styles.card, styles.cardBack, backAnimatedStyle]}>
+        <Animated.View
+          style={[styles.card, styles.cardBack, backAnimatedStyle]}
+          pointerEvents={isFlipped ? 'auto' : 'none'}
+        >
           <TouchableOpacity style={styles.cardTouchable} activeOpacity={0.9} onPress={flipCard}>
             <View style={styles.backHeader}>
               <Text style={styles.wordTitleSmall}>{currentWord.word}</Text>
-              <TouchableOpacity onPress={playSound}>
+              <TouchableOpacity
+                style={styles.backAudioBtn}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  playSound();
+                }}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityLabel="Nghe phát âm"
+              >
                 <Ionicons name="volume-high" size={28} color="#1D4ED8" />
               </TouchableOpacity>
             </View>
@@ -312,6 +334,22 @@ const styles = StyleSheet.create({
     bottom: 32,
     fontSize: 14,
     color: '#94A3B8',
+  },
+  frontAudioBtn: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#EFF6FF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backAudioBtn: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: '#EFF6FF',
   },
   backHeader: {
     flexDirection: 'row',
