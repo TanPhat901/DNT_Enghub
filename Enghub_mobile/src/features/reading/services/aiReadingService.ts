@@ -28,15 +28,8 @@ export const AiReadingService: IAiReadingService = {
       });
       return response.data;
     } catch (error: any) {
-      console.warn('Analyze Error, falling back to mock:', error.message);
-      return {
-        translation: "Không thể kết nối máy chủ để dịch.",
-        grammar: '(Lỗi) Vui lòng thử lại sau.',
-        toeicClue: '(Lỗi) Vui lòng thử lại sau.',
-        importantVocab: [],
-        collocations: [],
-        paraphrases: []
-      };
+      console.warn('[AiReadingService] analyzeSentence error:', error.message);
+      throw new Error('Không thể phân tích câu qua máy chủ AI. Vui lòng thử lại.');
     }
   },
 
@@ -48,20 +41,8 @@ export const AiReadingService: IAiReadingService = {
       });
       return response.data;
     } catch (error: any) {
-      console.warn('Explain Error, falling back to mock:', error.message);
-      const isPhrase = word.includes(' ');
-      return {
-        word: word,
-        pronunciation: isPhrase ? '' : `/${word}/`,
-        partOfSpeech: isPhrase ? 'phrase' : 'vocabulary',
-        meaning: "Không thể dịch (Lỗi máy chủ)",
-        sentenceTranslation: sentenceContext ? `Câu gốc: "${sentenceContext}"` : null,
-        example: isPhrase ? '' : `She always says: ${word}.`,
-        collocations: [],
-        synonyms: ['(đang cập nhật)'],
-        antonyms: ['(đang cập nhật)'],
-        aiUsage: `(Lỗi) Không thể kết nối tới máy chủ AI.`
-      };
+      console.warn('[AiReadingService] explainWord error:', error.message);
+      throw new Error('Không thể giải thích từ vựng qua máy chủ AI. Vui lòng thử lại.');
     }
   }
 };

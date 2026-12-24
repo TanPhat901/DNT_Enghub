@@ -1,75 +1,59 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getReadingLessons, getReadingLessonDetail, ReadingLesson } from './api';
 
 export function useReadingLessons() {
   const [lessons, setLessons] = useState<ReadingLesson[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchLessons = async () => {
-      try {
-        setIsLoading(true);
-        const mockLessons = [
-          { id: 1, title_vi: 'Thư mời họp', title: 'Meeting Invitation', difficulty: 'Easy', reading_type: 'SINGLE' },
-          { id: 2, title_vi: 'Quảng cáo sản phẩm', title: 'Product Advertisement', difficulty: 'Medium', reading_type: 'DOUBLE' },
-          { id: 3, title_vi: 'Trao đổi qua Email', title: 'Email Thread', difficulty: 'Hard', reading_type: 'TRIPLE' },
-        ];
-        try {
-          const data = await getReadingLessons();
-          setLessons(data.length > 0 ? data : mockLessons);
-        } catch (e) {
-          setLessons(mockLessons);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchLessons();
+  const fetchLessons = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const data = await getReadingLessons();
+      setLessons(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      console.error('Lỗi tải danh sách bài đọc:', e);
+      setLessons([]);
+      setError('Không thể tải danh sách bài đọc từ máy chủ. Vui lòng thử lại.');
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
-  return { lessons, isLoading };
+  useEffect(() => {
+    fetchLessons();
+  }, [fetchLessons]);
+
+  return { lessons, isLoading, error, refetch: fetchLessons };
 }
 
 export function useReadingDetail(lessonId: number) {
   const [lesson, setLesson] = useState<ReadingLesson | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDetail = async () => {
       try {
         setIsLoading(true);
-        try {
-          const data = await getReadingLessonDetail(lessonId);
-          setLesson(data);
-        } catch (e) {
-          setLesson({
-            id: lessonId,
-            title_vi: 'Thư mời họp',
-            title: 'Meeting Invitation',
-            difficulty: 'Easy',
-            reading_type: 'SINGLE',
-            test_title: 'TOEIC Test 1',
-            passages: [
-              {
-                id: 1,
-                content_en: 'Dear team,\nPlease join us for the weekly all-hands meeting this Friday at 10 AM in the main conference room. We will discuss the Q3 roadmap and new feature releases.\nBest regards,\nManagement',
-                content_vi: 'Gửi nhóm,\nVui lòng tham gia cuộc họp toàn thể hàng tuần vào thứ Sáu tuần này lúc 10 giờ sáng tại phòng hội nghị chính. Chúng ta sẽ thảo luận về lộ trình Q3 và các đợt phát hành tính năng mới.\nTrân trọng,\nBan quản lý'
-              }
-            ],
-            vocabulary_hints: [
-              { id: 1, word: 'all-hands', meaning_vi: 'toàn thể nhân viên', part_of_speech: 'adj' },
-              { id: 2, word: 'roadmap', meaning_vi: 'lộ trình', part_of_speech: 'n' },
-            ]
-          });
-        }
+        setError(null);
+        const data = await getReadingLessonDetail(lessonId);
+        setLesson(data);
+      } catch (e: any) {
+        console.error('Lỗi tải chi tiết bài đọc:', e);
+        setLesson(null);
+        setError('Không thể tải nội dung bài đọc từ máy chủ.');
       } finally {
         setIsLoading(false);
       }
     };
     if (lessonId) {
       fetchDetail();
+    } else {
+      setIsLoading(false);
     }
   }, [lessonId]);
 
-  return { lesson, isLoading };
+  return { lesson, isLoading, error };
 }

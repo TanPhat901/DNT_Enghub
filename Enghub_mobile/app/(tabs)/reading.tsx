@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useReadingLessons } from '@/src/features/reading/hooks';
 
 export default function ReadingScreen() {
-  const { lessons, isLoading } = useReadingLessons();
+  const { lessons, isLoading, error, refetch } = useReadingLessons();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'SINGLE' | 'DOUBLE' | 'TRIPLE'>('ALL');
@@ -47,7 +47,7 @@ export default function ReadingScreen() {
         <View style={styles.cardBody}>
           <Text style={styles.titleVi} numberOfLines={2}>{item.title_vi || item.title}</Text>
           <Text style={styles.testInfo}>
-            {item.test_title || 'ETS 2024 - Test 2'} • Group {item.group_order || '1'}
+            {item.test_title || 'Luyện đọc Part 7'} • Group {item.group_order ?? 1}
           </Text>
           <View style={styles.cardFooter}>
             <View style={styles.badge}>
@@ -56,7 +56,7 @@ export default function ReadingScreen() {
             </View>
             <View style={styles.badge}>
               <Ionicons name="text" size={14} color="#64748B" style={styles.badgeIcon} />
-              <Text style={styles.badgeText}>{item.vocabulary_hints?.length || 12} từ vựng</Text>
+              <Text style={styles.badgeText}>{item.vocabulary_hints?.length ?? 0} từ vựng</Text>
             </View>
           </View>
         </View>
@@ -104,6 +104,14 @@ export default function ReadingScreen() {
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#60a5fa" />
           </View>
+        ) : error ? (
+          <View style={styles.centerContainer}>
+            <Ionicons name="cloud-offline-outline" size={40} color="#94A3B8" />
+            <Text style={{ color: '#475569', textAlign: 'center', marginTop: 12, marginBottom: 16 }}>{error}</Text>
+            <TouchableOpacity onPress={refetch} style={{ backgroundColor: '#60a5fa', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Thử lại</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <FlatList
             data={filteredLessons}
@@ -111,6 +119,11 @@ export default function ReadingScreen() {
             renderItem={renderLesson}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={[styles.centerContainer, { paddingTop: 60 }]}>
+                <Text style={{ color: '#64748B' }}>Chưa có bài đọc nào trên hệ thống.</Text>
+              </View>
+            }
           />
         )}
       </View>

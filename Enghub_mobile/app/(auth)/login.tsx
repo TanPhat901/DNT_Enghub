@@ -4,7 +4,7 @@ import { useAuthStore } from '@/src/features/auth/store';
 import { useRouter } from 'expo-router';
 import { login, getMyInfo } from '@/src/features/auth/api';
 import { TOKEN_KEY } from '@/src/core/api/apiClient';
-import { setSecureItem } from '@/src/core/storage/secureStorage';
+import { deleteSecureItem, setSecureItem } from '@/src/core/storage/secureStorage';
 import { showAlert } from '@/src/core/utils/alert';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,22 +32,16 @@ export default function LoginScreen() {
       // Lưu token ngay để axios interceptor có thể đính kèm vào request tiếp theo
       await setSecureItem(TOKEN_KEY, token);
 
-      // Gọi API lấy thông tin cá nhân
-      // Tạm thời mock user nếu API myInfo lỗi để app không bị crash ở bước này
-      let user = null;
+      // Gọi API lấy thông tin cá nhân thật từ backend
+      let user;
       try {
-          user = await getMyInfo();
+        user = await getMyInfo();
       } catch (e) {
-          console.warn("Lỗi lấy thông tin user, dùng mock", e);
-          user = {
-              id: 1,
-              email: email,
-              fullName: 'User',
-              avatarUrl: null
-          };
+        await deleteSecureItem(TOKEN_KEY);
+        throw e;
       }
 
-      await setAuth(token, user!);
+      await setAuth(token, user);
       router.replace('/(tabs)');
     } catch (error: any) {
       console.error('Login error:', error);

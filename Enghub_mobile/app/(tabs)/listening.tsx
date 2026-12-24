@@ -8,7 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useListeningTests } from '@/src/features/listening/hooks';
 
 export default function ListeningScreen() {
-  const { tests, isLoading } = useListeningTests();
+  const { tests, isLoading, error, refetch } = useListeningTests();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -70,6 +70,14 @@ export default function ListeningScreen() {
           <View style={styles.centerContainer}>
             <ActivityIndicator size="large" color="#60a5fa" />
           </View>
+        ) : error ? (
+          <View style={styles.centerContainer}>
+            <Ionicons name="cloud-offline-outline" size={40} color="#94A3B8" />
+            <Text style={{ color: '#475569', textAlign: 'center', marginTop: 12, marginBottom: 16 }}>{error}</Text>
+            <TouchableOpacity onPress={refetch} style={{ backgroundColor: '#60a5fa', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Thử lại</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <FlatList
             data={tests}
@@ -77,6 +85,11 @@ export default function ListeningScreen() {
             renderItem={renderTest}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={[styles.centerContainer, { paddingTop: 60 }]}>
+                <Text style={{ color: '#64748B' }}>Chưa có bài nghe nào trên hệ thống.</Text>
+              </View>
+            }
           />
         )}
       </View>

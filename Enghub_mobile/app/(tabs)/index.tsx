@@ -5,21 +5,9 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import AppCard from '@/src/core/components/ui/AppCard';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { showAlert } from '@/src/core/utils/alert';
-
-const mockVocabularyDb = [
-  { id: 1, word: 'abandon', meaning_vi: 'từ bỏ', pronunciation: '/əˈbæn.dən/' },
-  { id: 2, word: 'ability', meaning_vi: 'khả năng', pronunciation: '/əˈbɪl.ə.ti/' },
-  { id: 3, word: 'abnormal', meaning_vi: 'bất thường', pronunciation: '/æbˈnɔː.məl/' },
-  { id: 4, word: 'contract', meaning_vi: 'hợp đồng', pronunciation: '/ˈkɒn.trækt/' },
-  { id: 5, word: 'agreement', meaning_vi: 'thỏa thuận', pronunciation: '/əˈɡriː.mənt/' },
-  { id: 6, word: 'assurance', meaning_vi: 'sự đảm bảo', pronunciation: '/əˈʃɔː.rəns/' },
-  { id: 7, word: 'resolve', meaning_vi: 'giải quyết', pronunciation: '/rɪˈzɒlv/' },
-  { id: 8, word: 'specific', meaning_vi: 'cụ thể', pronunciation: '/spəˈsɪf.ɪk/' },
-  { id: 9, word: 'determine', meaning_vi: 'xác định', pronunciation: '/dɪˈtɜː.mɪn/' },
-  { id: 10, word: 'establish', meaning_vi: 'thành lập', pronunciation: '/ɪˈstæb.lɪʃ/' },
-];
+import { searchVocabulary, VocabularyResponse } from '@/src/features/vocabulary/api';
 
 // 8 Quick Actions reflecting ACTUAL features in the app
 const GRID_ITEMS = [
@@ -46,19 +34,40 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<typeof mockVocabularyDb>([]);
+  const [searchResults, setSearchResults] = useState<VocabularyResponse[]>([]);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const searchSeqRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    };
+  }, []);
 
   const handleSearch = (text: string) => {
     setSearchQuery(text);
-    if (!text.trim()) {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+
+    const trimmed = text.trim();
+    if (!trimmed) {
       setSearchResults([]);
       return;
     }
-    const lowerQ = text.toLowerCase();
-    const filtered = mockVocabularyDb.filter(
-      item => item.word.toLowerCase().includes(lowerQ) || item.meaning_vi.toLowerCase().includes(lowerQ)
-    );
-    setSearchResults(filtered);
+
+    const requestId = ++searchSeqRef.current;
+    searchTimerRef.current = setTimeout(async () => {
+      try {
+        const data = await searchVocabulary(trimmed);
+        if (searchSeqRef.current === requestId) {
+          setSearchResults(data || []);
+        }
+      } catch (e) {
+        console.warn('Home search error:', e);
+        if (searchSeqRef.current === requestId) {
+          setSearchResults([]);
+        }
+      }
+    }, 300);
   };
 
   const processScanResult = (result: ImagePicker.ImagePickerResult) => {

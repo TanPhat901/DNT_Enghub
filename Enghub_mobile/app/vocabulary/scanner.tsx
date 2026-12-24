@@ -8,7 +8,7 @@ import * as Speech from 'expo-speech';
 import AppCard from '@/src/core/components/ui/AppCard';
 import { VocabularyWord } from '@/src/features/vocabulary/api';
 import { scanImageForVocabulary, ScanResult } from '@/src/features/vocabulary/services/aiScannerService';
-import { saveCustomWord } from '@/src/features/vocabulary/mockSavedApi';
+import { saveCustomWord } from '@/src/features/vocabulary/savedWordsStorage';
 import { showAlert } from '@/src/core/utils/alert';
 
 async function readImageAsBase64(uri: string): Promise<string> {

@@ -48,10 +48,6 @@ export default function GenerateTopicScreen() {
 
   const startWriting = () => {
     if (!generatedTopic) return;
-    // We could pass the topic to practice.tsx, but for simplicity, we can pass it as a JSON string param
-    // or set it in a global store. Since practice.tsx uses mockApi currently, we would need a way to pass custom topics.
-    // Let's pass it via router params. We'll need to modify practice.tsx to accept an initial topic from params.
-    // For this scope, let's just pass the stringified JSON to practice.
     router.push({
       pathname: '/writing/practice',
       params: { 

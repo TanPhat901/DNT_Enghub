@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { AiReadingService } from '../services/aiReadingService';
 import * as Speech from 'expo-speech';
+import { showAlert } from '@/src/core/utils/alert';
 
 export const useWordExplainer = () => {
   const [isWordModalVisible, setIsWordModalVisible] = useState(false);
@@ -27,8 +28,10 @@ export const useWordExplainer = () => {
     try {
       const data = await AiReadingService.explainWord(cleanWord, context);
       setWordData(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to explain word:', error);
+      showAlert('Lỗi AI', error?.message || 'Không thể giải thích từ vựng. Vui lòng thử lại.');
+      setIsWordModalVisible(false);
     } finally {
       setIsLoadingWord(false);
     }

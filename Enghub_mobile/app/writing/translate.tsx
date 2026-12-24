@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { mockTranslationViToEn, mockTranslationEnToVi } from '@/src/features/writing/mockApi';
 import { TranslationSentence, AiTranslationEvaluation } from '@/src/features/writing/types';
 import { AiWritingService } from '@/src/features/writing/services/aiWritingService';
 import AppCard from '@/src/core/components/ui/AppCard';
@@ -12,16 +11,39 @@ export default function TranslateScreen() {
   const { lang } = useLocalSearchParams();
   const router = useRouter();
   const isViToEn = lang === 'vi';
-  const sentences = isViToEn ? mockTranslationViToEn : mockTranslationEnToVi;
 
+  const [sentences, setSentences] = useState<TranslationSentence[]>([]);
+  const [isLoadingSentences, setIsLoadingSentences] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [content, setContent] = useState('');
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [result, setResult] = useState<AiTranslationEvaluation | null>(null);
 
+  const loadSentences = useCallback(async () => {
+    try {
+      setIsLoadingSentences(true);
+      setLoadError(null);
+      setCurrentIndex(0);
+      setContent('');
+      const data = await AiWritingService.generateTranslationSentences(isViToEn ? 'vi' : 'en', 5);
+      setSentences(data);
+    } catch (e: any) {
+      setSentences([]);
+      setLoadError(e?.message || 'Không thể tải bộ câu luyện dịch từ máy chủ AI.');
+    } finally {
+      setIsLoadingSentences(false);
+    }
+  }, [isViToEn]);
+
+  useEffect(() => {
+    loadSentences();
+  }, [loadSentences]);
+
   const currentSentence = sentences[currentIndex];
 
   const handleSubmit = async () => {
+    if (!currentSentence) return;
     if (!content.trim()) {
       showAlert('Lỗi', 'Vui lòng nhập bản dịch của bạn.');
       return;
@@ -44,9 +66,14 @@ export default function TranslateScreen() {
   };
 
   const nextSentence = () => {
+    if (sentences.length === 0) return;
     setResult(null);
     setContent('');
-    setCurrentIndex((prev) => (prev + 1) % sentences.length);
+    if (currentIndex + 1 >= sentences.length) {
+      loadSentences();
+      return;
+    }
+    setCurrentIndex((prev) => prev + 1);
   };
 
   if (result) {
@@ -72,48 +99,71 @@ export default function TranslateScreen() {
       </View>
       
       <ScrollView contentContainerStyle={styles.scroll}>
-        <AppCard style={styles.card}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Câu {currentIndex + 1}/{sentences.length}</Text>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{currentSentence.difficulty}</Text>
-            </View>
+        {isLoadingSentences ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <ActivityIndicator size="large" color="#2563EB" />
+            <Text style={{ color: '#64748B', marginTop: 12 }}>Đang tải câu luyện dịch từ máy chủ AI...</Text>
           </View>
-          <Text style={styles.sourceText}>{currentSentence.text}</Text>
-        </AppCard>
+        ) : loadError ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <Ionicons name="cloud-offline-outline" size={36} color="#94A3B8" />
+            <Text style={{ color: '#475569', textAlign: 'center', marginVertical: 12 }}>{loadError}</Text>
+            <TouchableOpacity onPress={loadSentences} style={{ backgroundColor: '#2563EB', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Thử lại</Text>
+            </TouchableOpacity>
+          </View>
+        ) : !currentSentence ? (
+          <View style={{ paddingVertical: 60, alignItems: 'center' }}>
+            <Text style={{ color: '#64748B' }}>Chưa có câu luyện dịch nào.</Text>
+          </View>
+        ) : (
+          <>
+            <AppCard style={styles.card}>
+              <View style={styles.header}>
+                <Text style={styles.title}>Câu {currentIndex + 1}/{sentences.length}</Text>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{currentSentence.difficulty}</Text>
+                </View>
+              </View>
+              <Text style={styles.sourceText}>{currentSentence.text}</Text>
+            </AppCard>
 
-        <Text style={styles.label}>Bản dịch của bạn:</Text>
-        <TextInput
-          style={styles.input}
-          placeholder={isViToEn ? "Type your translation here..." : "Nhập bản dịch của bạn vào đây..."}
-          multiline
-          textAlignVertical="top"
-          value={content}
-          onChangeText={setContent}
-          editable={!isEvaluating}
-        />
+            <Text style={styles.label}>Bản dịch của bạn:</Text>
+            <TextInput
+              style={styles.input}
+              placeholder={isViToEn ? 'Type your translation here...' : 'Nhập bản dịch của bạn vào đây...'}
+              multiline
+              textAlignVertical="top"
+              value={content}
+              onChangeText={setContent}
+              editable={!isEvaluating}
+            />
+          </>
+        )}
       </ScrollView>
       
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.skipBtn} onPress={nextSentence} disabled={isEvaluating}>
-          <Text style={styles.skipBtnText}>Bỏ qua</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          style={[styles.submitBtn, (isEvaluating || !content.trim()) && styles.submitBtnDisabled]} 
-          onPress={handleSubmit}
-          disabled={isEvaluating || !content.trim()}
-        >
-          {isEvaluating ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
-              <Text style={styles.submitBtnText}>Kiểm tra</Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
+      {currentSentence && !isLoadingSentences && !loadError && (
+        <View style={styles.footer}>
+          <TouchableOpacity style={styles.skipBtn} onPress={nextSentence} disabled={isEvaluating}>
+            <Text style={styles.skipBtnText}>{currentIndex + 1 >= sentences.length ? 'Bộ câu mới' : 'Bỏ qua'}</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity 
+            style={[styles.submitBtn, (isEvaluating || !content.trim()) && styles.submitBtnDisabled]} 
+            onPress={handleSubmit}
+            disabled={isEvaluating || !content.trim()}
+          >
+            {isEvaluating ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle" size={20} color="#FFFFFF" />
+                <Text style={styles.submitBtnText}>Kiểm tra</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
     </View>
   );
 }

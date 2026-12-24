@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { getVocabularyTopics, getWordsByTopic, getDueWords, getProgress, learnWord, reviewWord, Topic, VocabularyWord } from './api';
+import { getCustomWords } from './savedWordsStorage';
 import { useFocusEffect } from 'expo-router';
 import { API_BASE_URL } from '@/src/core/api/apiClient';
 
@@ -81,33 +82,15 @@ export function useWords(topicId?: number, mode?: string | string[]) {
         setLearnedWordIds(learnedIds);
       }
 
-      // Mock fallback if empty
-      if (!data || data.length === 0) {
-        data = [
-          { id: 1, word: 'Contract', pronunciation: '/ˈkɒntrækt/', meaning_en: 'A written or spoken agreement', meaning_vi: 'Hợp đồng', example_sentence_en: 'We signed a contract yesterday.', audio_url: '' },
-          { id: 2, word: 'Meeting', pronunciation: '/ˈmiːtɪŋ/', meaning_en: 'An assembly of people for a particular purpose', meaning_vi: 'Cuộc họp', example_sentence_en: 'The meeting starts at 9 AM.', audio_url: '' },
-          { id: 3, word: 'Abandon', pronunciation: '/əˈbæn.dən/', meaning_en: 'Cease to support or look after', meaning_vi: 'Từ bỏ', example_sentence_en: 'He abandoned his car.', audio_url: '' },
-          { id: 4, word: 'Ability', pronunciation: '/əˈbɪl.ə.ti/', meaning_en: 'Talent, skill, or proficiency in a particular area', meaning_vi: 'Khả năng', example_sentence_en: 'She has the ability to learn quickly.', audio_url: '' },
-          { id: 5, word: 'Abnormal', pronunciation: '/æbˈnɔː.məl/', meaning_en: 'Deviating from what is normal or usual', meaning_vi: 'Bất thường', example_sentence_en: 'The weather is abnormal for this time of year.', audio_url: '' },
-          { id: 6, word: 'Agreement', pronunciation: '/əˈɡriː.mənt/', meaning_en: 'Harmony or accordance in opinion or feeling', meaning_vi: 'Thỏa thuận', example_sentence_en: 'We reached an agreement.', audio_url: '' },
-          { id: 7, word: 'Assurance', pronunciation: '/əˈʃɔː.rəns/', meaning_en: 'A positive declaration intended to give confidence', meaning_vi: 'Sự đảm bảo', example_sentence_en: 'He gave me his assurance.', audio_url: '' },
-          { id: 8, word: 'Resolve', pronunciation: '/rɪˈzɒlv/', meaning_en: 'Settle or find a solution to', meaning_vi: 'Giải quyết', example_sentence_en: 'We must resolve this issue.', audio_url: '' },
-          { id: 9, word: 'Specific', pronunciation: '/spəˈsɪf.ɪk/', meaning_en: 'Clearly defined or identified', meaning_vi: 'Cụ thể', example_sentence_en: 'Can you be more specific?', audio_url: '' },
-          { id: 10, word: 'Determine', pronunciation: '/dɪˈtɜː.mɪn/', meaning_en: 'Cause to occur in a particular way', meaning_vi: 'Xác định', example_sentence_en: 'We need to determine the cause.', audio_url: '' },
-          { id: 11, word: 'Establish', pronunciation: '/ɪˈstæb.lɪʃ/', meaning_en: 'Set up on a firm or permanent basis', meaning_vi: 'Thành lập', example_sentence_en: 'The company was established in 1990.', audio_url: '' }
-        ];
-      }
-      
-      try {
-        const { getCustomWords } = require('./mockSavedApi');
+      // Gộp thêm các từ người dùng đã quét AI (lưu cục bộ trên thiết bị) khi xem tất cả / học
+      if (mode !== 'review') {
         const customWords = await getCustomWords();
-        if (customWords && customWords.length > 0) {
-          // Lọc trùng lặp
+        if (customWords.length > 0) {
           const existingIds = new Set(data.map(w => w.id));
-          const newCustoms = customWords.filter((w: VocabularyWord) => !existingIds.has(w.id));
+          const newCustoms = customWords.filter((w) => !existingIds.has(w.id));
           data = [...data, ...newCustoms];
         }
-      } catch (err) {}
+      }
       setWords(data);
     } catch (e) {
       console.error(e);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AiReadingService, AiReadingAnalysisData } from '../services/aiReadingService';
+import { showAlert } from '@/src/core/utils/alert';
 
 export const useAiReading = () => {
   const [isExplainerVisible, setIsExplainerVisible] = useState(false);
@@ -15,8 +16,10 @@ export const useAiReading = () => {
     try {
       const data = await AiReadingService.analyzeSentence(sentence);
       setAnalysisData(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to analyze sentence:', error);
+      showAlert('Lỗi AI', error?.message || 'Không thể phân tích câu. Vui lòng thử lại.');
+      setIsExplainerVisible(false);
     } finally {
       setIsAnalyzing(false);
     }

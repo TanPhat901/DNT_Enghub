@@ -3,10 +3,36 @@ import {
   AiWritingEvaluation,
   AiTranslationEvaluation,
   AiGeneratedTopic,
+  TranslationSentence,
   WritingTopic,
 } from '../types';
 
 export const AiWritingService = {
+  async generateTopics(count = 3): Promise<WritingTopic[]> {
+    try {
+      const response = await apiClient.post<WritingTopic[]>('/mobile/ai/writing/generate-topics', {
+        count
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error: any) {
+      console.warn(`[AiWritingService] generateTopics error: ${error.message}`);
+      throw new Error('Không thể tải danh sách đề bài từ máy chủ AI.');
+    }
+  },
+
+  async generateTranslationSentences(lang: 'vi' | 'en', count = 5): Promise<TranslationSentence[]> {
+    try {
+      const response = await apiClient.post<TranslationSentence[]>('/mobile/ai/writing/generate-translation-sentences', {
+        lang,
+        count
+      });
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error: any) {
+      console.warn(`[AiWritingService] generateTranslationSentences error: ${error.message}`);
+      throw new Error('Không thể tải bộ câu luyện dịch từ máy chủ AI.');
+    }
+  },
+
   async evaluateWriting(topic: WritingTopic, content: string): Promise<AiWritingEvaluation> {
     try {
       const response = await apiClient.post<AiWritingEvaluation>('/mobile/ai/writing/evaluate', {

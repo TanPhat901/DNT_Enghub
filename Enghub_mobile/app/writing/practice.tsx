@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { mockWritingTopics } from '@/src/features/writing/mockApi';
 import { WritingTopic, AiWritingEvaluation } from '@/src/features/writing/types';
 import { AiWritingService } from '@/src/features/writing/services/aiWritingService';
 import AppCard from '@/src/core/components/ui/AppCard';
@@ -24,9 +23,32 @@ export default function PracticeScreen() {
   }, [customTopic]);
 
   const [selectedTopic, setSelectedTopic] = useState<WritingTopic | null>(initialTopic);
+  const [topics, setTopics] = useState<WritingTopic[]>([]);
+  const [isLoadingTopics, setIsLoadingTopics] = useState(!initialTopic);
+  const [topicsError, setTopicsError] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [result, setResult] = useState<AiWritingEvaluation | null>(null);
+
+  const loadTopics = useCallback(async () => {
+    try {
+      setIsLoadingTopics(true);
+      setTopicsError(null);
+      const data = await AiWritingService.generateTopics(3);
+      setTopics(data);
+    } catch (e: any) {
+      setTopics([]);
+      setTopicsError(e?.message || 'Không thể tải danh sách đề bài từ máy chủ AI.');
+    } finally {
+      setIsLoadingTopics(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialTopic && topics.length === 0) {
+      loadTopics();
+    }
+  }, [initialTopic, loadTopics, topics.length]);
 
   const wordCount = content.trim().split(/\s+/).filter(w => w.length > 0).length;
 
@@ -79,21 +101,45 @@ export default function PracticeScreen() {
       
       {!selectedTopic ? (
         <ScrollView contentContainerStyle={styles.list}>
-          <Text style={styles.listTitle}>Chọn một chủ đề</Text>
-          {mockWritingTopics.map(topic => (
-            <TouchableOpacity key={topic.id} activeOpacity={0.8} onPress={() => setSelectedTopic(topic)}>
-              <AppCard style={styles.topicCard}>
-                <View style={styles.topicHeader}>
-                  <Text style={styles.topicTitle}>{topic.title}</Text>
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{topic.difficulty}</Text>
-                  </View>
-                </View>
-                <Text style={styles.topicDesc} numberOfLines={2}>{topic.situation}</Text>
-                <Text style={styles.topicReq}>Yêu cầu: {topic.wordCount} từ</Text>
-              </AppCard>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <Text style={[styles.listTitle, { marginBottom: 0 }]}>Chọn một chủ đề</Text>
+            <TouchableOpacity onPress={loadTopics} disabled={isLoadingTopics}>
+              <Text style={{ color: '#2563EB', fontWeight: '600' }}>Tải đề mới</Text>
             </TouchableOpacity>
-          ))}
+          </View>
+          {isLoadingTopics ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <ActivityIndicator size="large" color="#2563EB" />
+              <Text style={{ color: '#64748B', marginTop: 12 }}>Đang tải đề bài từ máy chủ AI...</Text>
+            </View>
+          ) : topicsError ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <Ionicons name="cloud-offline-outline" size={36} color="#94A3B8" />
+              <Text style={{ color: '#475569', textAlign: 'center', marginVertical: 12 }}>{topicsError}</Text>
+              <TouchableOpacity onPress={loadTopics} style={{ backgroundColor: '#2563EB', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Thử lại</Text>
+              </TouchableOpacity>
+            </View>
+          ) : topics.length === 0 ? (
+            <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+              <Text style={{ color: '#64748B' }}>Chưa có đề bài nào.</Text>
+            </View>
+          ) : (
+            topics.map(topic => (
+              <TouchableOpacity key={topic.id} activeOpacity={0.8} onPress={() => setSelectedTopic(topic)}>
+                <AppCard style={styles.topicCard}>
+                  <View style={styles.topicHeader}>
+                    <Text style={styles.topicTitle}>{topic.title}</Text>
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{topic.difficulty}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.topicDesc} numberOfLines={2}>{topic.situation}</Text>
+                  <Text style={styles.topicReq}>Yêu cầu: {topic.wordCount} từ</Text>
+                </AppCard>
+              </TouchableOpacity>
+            ))
+          )}
         </ScrollView>
       ) : (
         <View style={styles.editorContainer}>

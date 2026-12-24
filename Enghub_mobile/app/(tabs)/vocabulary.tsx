@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTopics } from '@/src/features/vocabulary/hooks';
 import { Topic } from '@/src/features/vocabulary/api';
-import { getSavedWordIds } from '@/src/features/vocabulary/mockSavedApi';
+import { getSavedWordIds } from '@/src/features/vocabulary/savedWordsStorage';
 import AppCard from '@/src/core/components/ui/AppCard';
 import { showAlert } from '@/src/core/utils/alert';
 
