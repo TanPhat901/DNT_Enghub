@@ -5,6 +5,7 @@ import { resolveMediaUrl } from './mediaUrl';
 
 let activePlayer: AudioPlayer | null = null;
 let activeWebAudio: HTMLAudioElement | null = null;
+let activeWebUtterance: SpeechSynthesisUtterance | null = null;
 let preloadedWebAudio: { url: string; el: HTMLAudioElement; ready: boolean } | null = null;
 let preloadedNativePlayer: { url: string; player: AudioPlayer } | null = null;
 let audioModePromise: Promise<void> | null = null;
@@ -26,36 +27,94 @@ export function configureAudioPlaybackMode(): Promise<void> {
   return audioModePromise;
 }
 
-function speakNow(word?: string): void {
+function pickEnglishVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+  if (!voices || voices.length === 0) return null;
+  return (
+    voices.find((v) => v.lang.toLowerCase() === 'en-us') ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en-')) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith('en')) ||
+    voices.find((v) => v.default) ||
+    voices[0]
+  );
+}
+
+function speakOnWeb(text: string, seq: number): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    console.warn('[Audio] Trình duyệt không hỗ trợ Web Speech API');
+    return;
+  }
+
+  const synth = window.speechSynthesis;
+
+  const runUtterance = () => {
+    if (seq !== playSeq) return;
+    try {
+      if (synth.paused) {
+        synth.resume();
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = synth.getVoices();
+      const voice = pickEnglishVoice(voices);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      } else {
+        utterance.lang = 'en-US';
+      }
+      utterance.rate = 0.9;
+      utterance.pitch = 1.0;
+      utterance.volume = 1.0;
+
+      utterance.onend = () => {
+        if (activeWebUtterance === utterance) {
+          activeWebUtterance = null;
+        }
+      };
+      utterance.onerror = (ev) => {
+        console.warn('[Audio] Web SpeechSynthesis error:', ev.error, text);
+        if (activeWebUtterance === utterance) {
+          activeWebUtterance = null;
+        }
+      };
+
+      activeWebUtterance = utterance;
+      synth.speak(utterance);
+    } catch (err) {
+      console.warn('[Audio] Không thể phát Web TTS:', err);
+    }
+  };
+
+  const startSpeaking = () => {
+    if (synth.getVoices().length === 0) {
+      let triggered = false;
+      const fireOnce = () => {
+        if (triggered) return;
+        triggered = true;
+        synth.onvoiceschanged = null;
+        runUtterance();
+      };
+      synth.onvoiceschanged = fireOnce;
+      setTimeout(fireOnce, 150);
+    } else {
+      runUtterance();
+    }
+  };
+
+  // Chromium/Edge nuốt utterance mới nếu gọi cancel() và speak() cùng 1 tick
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+    setTimeout(startSpeaking, 60);
+  } else {
+    startSpeaking();
+  }
+}
+
+function speakNow(word?: string, seq = playSeq): void {
   const text = word?.trim();
   if (!text) return;
 
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    const synth = window.speechSynthesis;
-    const doSpeak = () => {
-      try {
-        if (synth.paused) synth.resume();
-        Speech.speak(text, {
-          language: 'en-US',
-          rate: 0.9,
-          pitch: 1.0,
-          volume: 1.0,
-          onError: (err) => {
-            console.warn('[Audio] Web TTS error:', err);
-          },
-        });
-      } catch (err) {
-        console.warn('[Audio] Không thể phát Web TTS:', err);
-      }
-    };
-
-    // Chromium/Edge nuốt utterance mới nếu gọi cancel() và speak() cùng 1 tick
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-      setTimeout(doSpeak, 60);
-    } else {
-      doSpeak();
-    }
+  if (Platform.OS === 'web') {
+    speakOnWeb(text, seq);
     return;
   }
 
@@ -82,6 +141,8 @@ function speakNow(word?: string): void {
 function cleanupWebAudio(): void {
   if (activeWebAudio) {
     try {
+      activeWebAudio.onended = null;
+      activeWebAudio.onerror = null;
       activeWebAudio.pause();
       activeWebAudio.removeAttribute('src');
       activeWebAudio.load();
@@ -154,6 +215,7 @@ export async function stopWordAudio(): Promise<void> {
   playSeq += 1;
   cleanupWebAudio();
   cleanupNativePlayer();
+  activeWebUtterance = null;
   if (preloadedNativePlayer) {
     try {
       preloadedNativePlayer.player.remove();
@@ -182,10 +244,10 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   cleanupWebAudio();
   cleanupNativePlayer();
 
-  // Trên Web: phát đồng bộ trong click handler, không gọi speechSynthesis.cancel() thừa
+  // Trên Web: phát đồng bộ trong click handler, fallback Web SpeechSynthesis nếu URL rỗng/lỗi
   if (Platform.OS === 'web') {
     if (!fullUrl || failedUrls.has(fullUrl) || typeof window === 'undefined' || typeof window.Audio === 'undefined') {
-      speakNow(fallbackWord);
+      speakNow(fallbackWord, seq);
       return;
     }
 
@@ -211,7 +273,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
       if (activeWebAudio === webAudio) {
         cleanupWebAudio();
       }
-      speakNow(fallbackWord);
+      speakNow(fallbackWord, seq);
     };
 
     activeWebAudio = webAudio;
@@ -234,7 +296,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
   }
 
   if (!fullUrl || failedUrls.has(fullUrl)) {
-    speakNow(fallbackWord);
+    speakNow(fallbackWord, seq);
     return;
   }
 
@@ -262,7 +324,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
         failedUrls.add(fullUrl);
         console.warn('[Audio] Timeout tải audio, fallback TTS:', fullUrl);
         cleanupNativePlayer();
-        speakNow(fallbackWord);
+        speakNow(fallbackWord, seq);
       }
     }, 1500);
 
@@ -284,7 +346,7 @@ export async function playWordAudio(audioUrl?: string | null, fallbackWord?: str
     console.warn('[Audio] Lỗi phát audio, fallback TTS:', fullUrl, err);
     cleanupNativePlayer();
     if (seq === playSeq) {
-      speakNow(fallbackWord);
+      speakNow(fallbackWord, seq);
     }
   }
 }
